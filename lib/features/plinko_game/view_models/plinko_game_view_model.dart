@@ -103,7 +103,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
       if (betAmount > 10) betAmount = 0.2;
     }
     PlinkoAudioService.playPegClick();
-    HapticFeedbackService.tap();
+    // HapticFeedbackService.tap();
     notifyListeners();
   }
 
@@ -111,7 +111,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
     risk = newRisk;
     _rebuildBuckets();
     PlinkoAudioService.playPegClick();
-    HapticFeedbackService.tap();
+    // HapticFeedbackService.tap();
     notifyListeners();
   }
 
@@ -131,7 +131,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
       betAmount = double.parse((betAmount + inc).toStringAsFixed(2));
     }
     PlinkoAudioService.playPegClick();
-    HapticFeedbackService.tap();
+    // HapticFeedbackService.tap();
     notifyListeners();
   }
 
@@ -143,14 +143,14 @@ class PlinkoGameViewModel extends ChangeNotifier {
       betAmount = max(0.05, double.parse(currentBal.toStringAsFixed(2)));
     }
     PlinkoAudioService.playPegClick();
-    HapticFeedbackService.tap();
+    // HapticFeedbackService.tap();
     notifyListeners();
   }
 
   void clearBet() {
     betAmount = currency == PlinkoCurrency.stars ? 10.0 : 0.1;
     PlinkoAudioService.playPegClick();
-    HapticFeedbackService.tap();
+    // HapticFeedbackService.tap();
     notifyListeners();
   }
 
@@ -159,7 +159,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
   void dropBall() {
     final currentBal = currency == PlinkoCurrency.ton ? tonBalance : starsBalance.toDouble();
     if (currentBal < betAmount || betAmount <= 0) {
-      HapticFeedbackService.error();
+      // HapticFeedbackService.error();
       return;
     }
 
@@ -167,7 +167,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
     repository.deductBalance(currency, betAmount);
 
     PlinkoAudioService.playDrop();
-    HapticFeedbackService.lightImpact();
+    // HapticFeedbackService.lightImpact();
 
     final path = repository.generatePath();
     final bucketIndex = path.reduce((a, b) => a + b); // 0 to 12
@@ -269,7 +269,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
             if (currWp.pegIdx != null && currWp.pegIdx! < pegs.length) {
               pegs[currWp.pegIdx!].hit = 1.0;
               PlinkoAudioService.playPegClick(550.0 + (random.nextDouble() * 260.0));
-              HapticFeedbackService.lightImpact();
+              // HapticFeedbackService.lightImpact();
             }
 
             if (currWp.isBucket || ball.wpIdx >= ball.waypoints.length - 1) {
@@ -297,7 +297,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
 
               if (ball.multiplier >= 1.0) {
                 PlinkoAudioService.playVictory();
-                HapticFeedbackService.success();
+                // HapticFeedbackService.success();
               } else {
                 PlinkoAudioService.playTick();
               }

@@ -78,6 +78,7 @@ class TerritoryGameViewModel extends ChangeNotifier {
 
   TerritoryGameViewModel({TerritoryGameRepository? repository})
       : _repository = repository ?? TerritoryGameRepository() {
+        _roundState = _repository.createNewRound();
     _initGame();
   }
 

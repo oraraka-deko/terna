@@ -59,7 +59,7 @@ class TowerGameViewModel extends ChangeNotifier {
   void setDifficulty(TowerDifficulty newDiff) {
     if (isPlaying) return;
     difficulty = newDiff;
-    HapticFeedbackService.tap();
+   // HapticFeedbackService.tap();
     TowerAudioService.playClick();
     notifyListeners();
   }
@@ -72,7 +72,7 @@ class TowerGameViewModel extends ChangeNotifier {
     } else if (currency == TowerCurrency.ton && betAmount > 10) {
       betAmount = 0.2;
     }
-    HapticFeedbackService.tap();
+   // HapticFeedbackService.tap();
     TowerAudioService.playClick();
     notifyListeners();
   }
@@ -90,7 +90,7 @@ class TowerGameViewModel extends ChangeNotifier {
     } else {
       betAmount = betAmount + 10;
     }
-    HapticFeedbackService.tap();
+   // HapticFeedbackService.tap();
     TowerAudioService.playClick();
     notifyListeners();
   }
@@ -102,7 +102,7 @@ class TowerGameViewModel extends ChangeNotifier {
     } else {
       betAmount = max(10.0, betAmount - 10);
     }
-    HapticFeedbackService.tap();
+   // HapticFeedbackService.tap();
     TowerAudioService.playClick();
     notifyListeners();
   }
@@ -114,7 +114,7 @@ class TowerGameViewModel extends ChangeNotifier {
     } else {
       betAmount = chip;
     }
-    HapticFeedbackService.tap();
+   // HapticFeedbackService.tap();
     TowerAudioService.playClick();
     notifyListeners();
   }
@@ -126,7 +126,7 @@ class TowerGameViewModel extends ChangeNotifier {
     } else {
       betAmount = starsBalance.toDouble();
     }
-    HapticFeedbackService.tap();
+   // HapticFeedbackService.tap();
     TowerAudioService.playClick();
     notifyListeners();
   }
@@ -139,7 +139,7 @@ class TowerGameViewModel extends ChangeNotifier {
     final currentBal = currency == TowerCurrency.ton ? tonBalance : starsBalance.toDouble();
     if (currentBal < betAmount || betAmount <= 0) {
       TowerAudioService.playBust();
-      HapticFeedbackService.error();
+    //  HapticFeedbackService.error();
       return;
     }
 
@@ -163,7 +163,7 @@ class TowerGameViewModel extends ChangeNotifier {
     isProcessing = false;
 
     TowerAudioService.playClick();
-    HapticFeedbackService.lightImpact();
+  //  HapticFeedbackService.lightImpact();
     notifyListeners();
   }
 
@@ -171,14 +171,14 @@ class TowerGameViewModel extends ChangeNotifier {
     if (!isPlaying || isProcessing || rowIndex != currentRow) return;
 
     isProcessing = true;
-    HapticFeedbackService.tap();
+   // HapticFeedbackService.tap();
 
     final isTrap = _secretGrid[rowIndex][colIndex] == TowerTileStatus.trap;
 
     if (isTrap) {
       // 1. Trap / Bust
       TowerAudioService.playBust();
-      HapticFeedbackService.error();
+    //  HapticFeedbackService.error();
 
       isPlaying = false;
       lastOutcome = TowerOutcome(
@@ -205,8 +205,8 @@ class TowerGameViewModel extends ChangeNotifier {
       if (rowIndex == TowerGameRepository.rows - 1) {
         // Cleared Row 6 (Level 7) - GRAND WIN!
         TowerAudioService.playGrandWin();
-        HapticFeedbackService.heavyImpact();
-        HapticFeedbackService.success();
+      //  HapticFeedbackService.heavyImpact();
+      //  HapticFeedbackService.success();
 
         final payout = cashoutValue;
         repository.creditBalance(currency, payout);
@@ -225,7 +225,7 @@ class TowerGameViewModel extends ChangeNotifier {
       } else {
         // Step progression
         TowerAudioService.playStepSafe();
-        HapticFeedbackService.lightImpact();
+      //  HapticFeedbackService.lightImpact();
         currentRow = rowIndex + 1;
         isProcessing = false;
         notifyListeners();
@@ -241,7 +241,7 @@ class TowerGameViewModel extends ChangeNotifier {
     repository.creditBalance(currency, payout);
 
     TowerAudioService.playCashOut();
-    HapticFeedbackService.success();
+  //  HapticFeedbackService.success();
 
     isPlaying = false;
     lastOutcome = TowerOutcome(

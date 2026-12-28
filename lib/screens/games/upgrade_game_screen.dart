@@ -45,7 +45,7 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
   }
 
   void _handleBack() {
-    HapticFeedbackService.tap();
+    // HapticFeedbackService.tap();
     if (widget.onBack != null) {
       widget.onBack!();
     } else if (Navigator.of(context).canPop()) {
@@ -214,7 +214,7 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
             onTap: _viewModel.isSpinning
                 ? null
                 : () {
-                    HapticFeedbackService.tap();
+                    // HapticFeedbackService.tap();
                     _viewModel.setCurrency(
                       isTon ? UpgradeCurrency.stars : UpgradeCurrency.ton,
                     );

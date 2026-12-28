@@ -137,7 +137,7 @@ class _TargetGiftPickerModalState extends State<TargetGiftPickerModal> {
                           isCurrentlyTarget: isCurrentlyTarget,
                           priceText: priceText,
                           onTap: () {
-                            HapticFeedbackService.tap();
+                            // HapticFeedbackService.tap();
                             vm.setSelectedTargetGift(gift);
                             Navigator.of(context).pop();
                           },

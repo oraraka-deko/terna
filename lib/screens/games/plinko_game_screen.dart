@@ -41,7 +41,7 @@ class _PlinkoGameScreenState extends State<PlinkoGameScreen> with SingleTickerPr
   }
 
   void _handleBack() {
-    HapticFeedbackService.tap();
+    // HapticFeedbackService.tap();
     if (widget.onBack != null) {
       widget.onBack!();
     } else if (Navigator.of(context).canPop()) {

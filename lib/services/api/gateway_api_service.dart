@@ -2,11 +2,11 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
+// import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
 import 'package:http/http.dart' as http;
 
 import '../../models/api/api_models.dart';
-import '../../models/wallet/wallet_models.dart';
+import '../../models/wallet/wallet_connect_models.dart';
 
 /// Central API Client communicating with Cloudflare Worker Gateway.
 class GatewayApiService {
@@ -43,10 +43,10 @@ class GatewayApiService {
     };
 
     try {
-      final initData = WebApp().initData;
-      if (initData.isNotEmpty) {
-        headers['X-Telegram-Init-Data'] = initData;
-      }
+      // final initData = WebApp().initData;
+      // if (initData.isNotEmpty) {
+      //   headers['X-Telegram-Init-Data'] = initData;
+      // }
     } catch (_) {}
 
     return headers;

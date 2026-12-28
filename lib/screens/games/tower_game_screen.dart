@@ -41,7 +41,7 @@ class _TowerGameScreenState extends State<TowerGameScreen> {
   }
 
   void _handleBack() {
-    HapticFeedbackService.tap();
+    // HapticFeedbackService.tap();
     if (widget.onBack != null) {
       widget.onBack!();
     } else if (Navigator.of(context).canPop()) {

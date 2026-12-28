@@ -6,7 +6,7 @@ import 'package:terna/screens/games/territory_game_screen.dart';
 import 'package:terna/screens/gift_shop/gift_shop_screen.dart';
 import 'package:terna/screens/games/higher_lower_game_screen.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
+// import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
 import 'package:terna/screens/games/american_roulette_game.dart';
 import 'package:terna/screens/games/sun_or_moon.dart';
 import 'package:terna/features/telegram_app_root.dart';
@@ -755,67 +755,67 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
     );
   }
   Future<void> _initMiniApp() async {
-    try {
-      WebApp().init();
-      setState(() {
-        _colorScheme = WebApp().colorScheme.name;
-        _viewportHeight = WebApp().viewportHeight;
-        _initData = WebApp().initData;
-        _headerColor = WebApp().headerColorRaw ?? "No color set";
-      });
-      _setupEventListeners();
-      if (kDebugMode) {
-        print('MiniApp ready: $_colorScheme, $_viewportHeight, $_initData, $_headerColor, $_mainButtonText');
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error initializing Mini App: $e');
-      }
-      setState(() {
-        _colorScheme = 'Initialization error';
-      });
-    }
+    // try {
+    //   WebApp().init();
+    //   setState(() {
+    //     _colorScheme = WebApp().colorScheme.name;
+    //     _viewportHeight = WebApp().viewportHeight;
+    //     _initData = WebApp().initData;
+    //     _headerColor = WebApp().headerColorRaw ?? "No color set";
+    //   });
+    //   _setupEventListeners();
+    //   if (kDebugMode) {
+    //     print('MiniApp ready: $_colorScheme, $_viewportHeight, $_initData, $_headerColor, $_mainButtonText');
+    //   }
+    // } catch (e) {
+    //   if (kDebugMode) {
+    //     print('Error initializing Mini App: $e');
+    //   }
+    //   setState(() {
+    //     _colorScheme = 'Initialization error';
+    //   });
+    // }
   }
 
   void _setupEventListeners() {
-    final eventHandler = WebApp().eventHandler;
+    // final eventHandler = WebApp().eventHandler;
 
-    eventHandler.themeChanged.listen((theme) {
-      setState(() {
-        _colorScheme = theme.$1.name;
-      });
-      if (kDebugMode) {
-        print("Theme changed: ${theme.$1.name}");
-      }
-    });
+    // eventHandler.themeChanged.listen((theme) {
+    //   setState(() {
+    //     _colorScheme = theme.$1.name;
+    //   });
+    //   if (kDebugMode) {
+    //     print("Theme changed: ${theme.$1.name}");
+    //   }
+    // });
 
-    eventHandler.viewportChanged.listen((data) {
-      setState(() {
-        _viewportHeight = data.$2;
-      });
-      if (kDebugMode) {
-        print("Viewport changed: ${data.$2}");
-      }
-    });
+    // eventHandler.viewportChanged.listen((data) {
+    //   setState(() {
+    //     _viewportHeight = data.$2;
+    //   });
+    //   if (kDebugMode) {
+    //     print("Viewport changed: ${data.$2}");
+    //   }
+    // });
 
-    eventHandler.mainButtonClicked.listen((event) {
-      if (kDebugMode) {
-        print('Main button clicked');
-      }
-      _showPopup();
-    });
+    // eventHandler.mainButtonClicked.listen((event) {
+    //   if (kDebugMode) {
+    //     print('Main button clicked');
+    //   }
+    //   _showPopup();
+    // });
   }
 
   Future<void> _showPopup() async {
-    final popupParams = PopupParams(
-      message: "Some message",
-      buttons: [PopupButton(text: "OK", type: PopupButtonType.ok)],
-    );
+    // final popupParams = PopupParams(
+    //   message: "Some message",
+    //   buttons: [PopupButton(text: "OK", type: PopupButtonType.ok)],
+    // );
 
-    final buttonId = await WebApp().showPopup(params: popupParams);
-    if (kDebugMode) {
-      print("Button clicked: $buttonId");
-    }
+    // final buttonId = await WebApp().showPopup(params: popupParams);
+    // if (kDebugMode) {
+    //   print("Button clicked: $buttonId");
+    // }
   }
 
 

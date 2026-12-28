@@ -29,7 +29,7 @@ class TowerHeaderBar extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: () {
-              HapticFeedbackService.tap();
+              // HapticFeedbackService.tap();
               onBack();
             },
             borderRadius: BorderRadius.circular(12),

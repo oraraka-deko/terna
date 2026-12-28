@@ -3,13 +3,13 @@
 import 'package:terna/screens/app_drawer_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
-import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
+// import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
 
 import 'package:flutter/services.dart';
 late AudioSource flipping;
 late SoLoud soloud;
 late AudioSource spins;
-late WebApp webapp;
+// late WebApp webapp;
 late AudioSource startMatch;
 late AudioSource bombEnd;
 late AudioSource notBomb;
@@ -48,18 +48,18 @@ Future<void> main()async {
     debugPrint('Audio init warning: $e');
   }
 
-   final webApp = WebApp(); // Singleton instance
-  try {
-    webApp.init();
-    webApp.ready();
-    webApp.expand();
-    webApp.enableClosingConfirmation(); // Prompts user before closing
-    webApp.requestFullscreen();
-    webApp.disableVerticalSwipes();
+  //  final webApp = WebApp(); // Singleton instance
+  // try {
+  //   webApp.init();
+  //   webApp.ready();
+  //   webApp.expand();
+  //   webApp.enableClosingConfirmation(); // Prompts user before closing
+  //   webApp.requestFullscreen();
+  //   webApp.disableVerticalSwipes();
     
-  } catch (e) {
-    debugPrint('Running outside Telegram WebView: $e');
-  }
+  // } catch (e) {
+  //   debugPrint('Running outside Telegram WebView: $e');
+  // }
   runApp(
     LauncherApp());
 

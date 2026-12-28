@@ -158,13 +158,13 @@ class UpgradeGameViewModel extends ChangeNotifier {
     } else {
       if (selectedInventoryGifts.length >= 4) {
         WheelAudioService.playLoss();
-        HapticFeedbackService.warning();
+        // HapticFeedbackService.warning();
         return;
       }
       selectedInventoryGifts.add(gift);
     }
     WheelAudioService.playBet();
-    HapticFeedbackService.tap();
+   // HapticFeedbackService.tap();
     notifyListeners();
   }
 
@@ -195,7 +195,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
     if (tickIndex != _lastTickIndex) {
       _lastTickIndex = tickIndex;
       WheelAudioService.playTick();
-      HapticFeedbackService.tap();
+     // HapticFeedbackService.tap();
     }
   }
 
@@ -293,7 +293,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
 
     if (!isDemoMode && addedCur > 0 && currentBal < addedCur) {
       WheelAudioService.playLoss();
-      HapticFeedbackService.error();
+    //  HapticFeedbackService.error();
       return;
     }
 
@@ -303,7 +303,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
     notifyListeners();
 
     WheelAudioService.playBet();
-    HapticFeedbackService.heavyImpact();
+  //  HapticFeedbackService.heavyImpact();
 
     // Roll random outcome (Provably fair simulation)
     final random = Random();
@@ -387,10 +387,10 @@ class UpgradeGameViewModel extends ChangeNotifier {
 
     if (won) {
       WheelAudioService.playWin();
-      HapticFeedbackService.success();
+    //  HapticFeedbackService.success();
     } else {
       WheelAudioService.playLoss();
-      HapticFeedbackService.error();
+    //  HapticFeedbackService.error();
     }
 
     if (!isDemoMode) {

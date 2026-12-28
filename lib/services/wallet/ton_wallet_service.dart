@@ -3,10 +3,10 @@ library;
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
+// import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
 import 'package:ton_connect_ui/ton_connect_ui.dart';
 
-import '../../models/wallet/wallet_models.dart';
+import '../../models/wallet/wallet_connect_models.dart';
 import '../api/gateway_api_service.dart';
 
 /// Service managing TON Connect wallet lifecycle, TON blockchain deposits,
@@ -174,9 +174,9 @@ class TonWalletService extends ChangeNotifier {
 
     bool paidSuccess = false;
     try {
-      final webApp = WebApp();
-      final res = await webApp.openInvoice(url: invoice.invoiceLink);
-      paidSuccess = (res == InvoiceResult.paid);
+      // final webApp = WebApp();
+      // final res = await webApp.openInvoice(url: invoice.invoiceLink);
+      // paidSuccess = (res == InvoiceResult.paid);
     } catch (err) {
       debugPrint('[TonWalletService] Native openInvoice error: $err');
       // If running outside Telegram client, verify invoice status

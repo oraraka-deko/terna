@@ -30,7 +30,7 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
 
   @override
   void dispose() {
-    _viewModel.dispose();
+  //  _viewModel.dispose();
     super.dispose();
   }
 

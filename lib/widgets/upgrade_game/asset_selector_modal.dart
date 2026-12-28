@@ -252,7 +252,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
                 height: 48,
                 child: ElevatedButton(
                   onPressed: () {
-                    HapticFeedbackService.tap();
+                    // HapticFeedbackService.tap();
                     Navigator.of(context).pop();
                   },
                   style: ElevatedButton.styleFrom(
@@ -291,7 +291,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
     return Expanded(
       child: GestureDetector(
         onTap: () {
-          HapticFeedbackService.tap();
+          // HapticFeedbackService.tap();
           setState(() => _currentTab = tab);
         },
         child: Container(
@@ -367,7 +367,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
                 final maxBal = vm.inventory.tonBalance;
                 _tonController.text = maxBal.toStringAsFixed(2);
                 vm.setAdditionalTon(maxBal);
-                HapticFeedbackService.tap();
+                // HapticFeedbackService.tap();
               },
               child: const Text(
                 'MAX',
@@ -395,7 +395,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
                       final next = vm.additionalTon + inc;
                       _tonController.text = next.toStringAsFixed(2);
                       vm.setAdditionalTon(next);
-                      HapticFeedbackService.tap();
+                      // HapticFeedbackService.tap();
                     },
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -424,7 +424,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
                   onPressed: () {
                     _tonController.clear();
                     vm.setAdditionalTon(0);
-                    HapticFeedbackService.tap();
+                    // HapticFeedbackService.tap();
                   },
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -502,7 +502,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
                 final maxBal = vm.inventory.starsBalance;
                 _starsController.text = maxBal.toString();
                 vm.setAdditionalStars(maxBal);
-                HapticFeedbackService.tap();
+                // HapticFeedbackService.tap();
               },
               child: const Text(
                 'MAX',
@@ -530,7 +530,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
                       final next = vm.additionalStars + inc;
                       _starsController.text = next.toString();
                       vm.setAdditionalStars(next);
-                      HapticFeedbackService.tap();
+                      // HapticFeedbackService.tap();
                     },
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -559,7 +559,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
                   onPressed: () {
                     _starsController.clear();
                     vm.setAdditionalStars(0);
-                    HapticFeedbackService.tap();
+                    // HapticFeedbackService.tap();
                   },
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 6),

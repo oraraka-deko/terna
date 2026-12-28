@@ -162,7 +162,7 @@ class _TowerControlsWidgetState extends State<TowerControlsWidget> {
                     color: Colors.transparent,
                     child: InkWell(
                       onTap: () {
-                        HapticFeedbackService.tap();
+                        // HapticFeedbackService.tap();
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('Telegram Gifts wagering in Tower coming soon!'),
