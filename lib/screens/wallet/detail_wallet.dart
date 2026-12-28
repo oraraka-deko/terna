@@ -1,368 +1,351 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:ton_wallet_sdk/ton_wallet_sdk.dart';
 
+import '../../services/ton_wallet_service.dart';
 import 'wallet_home.dart';
 
 class DetailWalletScreen extends StatelessWidget {
+  final TonWalletService service;
+
+  const DetailWalletScreen({super.key, required this.service});
+
+  Future<void> _copyAddress(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: service.address));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('TON address copied')));
+  }
+
+  Future<void> _showSendSheet(BuildContext context) async {
+    final recipientController = TextEditingController();
+    final amountController = TextEditingController();
+    final memoController = TextEditingController();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 20,
+          ),
+          child: AnimatedBuilder(
+            animation: service,
+            builder: (context, _) {
+              return SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Send TON',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: recipientController,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Recipient address',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: amountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Amount (TON)',
+                        helperText: 'Available: ${service.balanceTon} TON',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: memoController,
+                      decoration: const InputDecoration(
+                        labelText: 'Memo / comment (optional)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    if (service.error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        service.error!,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: service.isSending
+                          ? null
+                          : () async {
+                              final recipient = recipientController.text.trim();
+                              if (recipient.isEmpty) {
+                                ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Enter a recipient address'),
+                                  ),
+                                );
+                                return;
+                              }
+                              try {
+                                TonAddress(recipient);
+                              } catch (_) {
+                                ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Enter a valid TON address'),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              final hash = await service.sendTon(
+                                recipient: recipient,
+                                amountTon: amountController.text,
+                                memo: memoController.text,
+                              );
+                              if (hash == null) return;
+                              if (!sheetContext.mounted) return;
+                              Navigator.pop(sheetContext);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'TON transfer broadcast: ${hash.substring(0, hash.length > 12 ? 12 : hash.length)}...',
+                                  ),
+                                ),
+                              );
+                            },
+                      icon: service.isSending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send),
+                      label: Text(
+                        service.isSending ? 'Sending...' : 'Send TON',
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+
+    recipientController.dispose();
+    amountController.dispose();
+    memoController.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.blueGrey[50],
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(100.0),
-        child: SafeArea(
-          child: appBar(
-              left: GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Icon(Icons.arrow_back_ios, color: Colors.black54)),
-              title: 'Bitcoin Wallet',
-              right: Icon(Icons.more_vert, color: Colors.black54)),
-        ),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black54,
+        title: const Text('TON Wallet'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: service.isLoading ? null : service.refresh,
+            icon: service.isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh),
+          ),
+        ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 25),
-        child: ListView(
-          physics: BouncingScrollPhysics(),
-          children: [
-            SizedBox(
-              height: 25,
-            ),
-            _cardWallet(
-              iconUrl:
-                  'https://icons.iconarchive.com/icons/cjdowner/cryptocurrency/128/Bitcoin-icon.png',
-              crypto: 'Bitcoin',
-              cryptoShort: 'BTC',
-              totalCrypto: '3.519020 BTC',
-              total: '\$19.153 USD',
-              precent: -2.33,
-            ),
-            SizedBox(
-              height: 15,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 15),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Day'),
-                  Container(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                          color: Colors.blueGrey[200],
-                          borderRadius: BorderRadius.all(Radius.circular(30))),
-                      child: Text(
-                        'Week',
-                        style: TextStyle(color: Colors.white),
-                      )),
-                  Text('Month'),
-                  Text('Year'),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 15,
-            ),
-            card(
-              padding: 0,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: AnimatedBuilder(
+        animation: service,
+        builder: (context, _) {
+          return ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 25),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              const SizedBox(height: 25),
+              card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            _dot(color: Colors.pink),
-                            Text(
-                              'Lower: \$4.896',
+                        ClipOval(
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            color: Colors.blue[700],
+                            alignment: Alignment.center,
+                            child: const Text(
+                              'TON',
                               style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black45),
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ],
+                          ),
                         ),
-                        Row(
-                          children: [
-                            _dot(color: Colors.green),
-                            Text(
-                              'Higher:\$6.857',
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black45),
+                        const SizedBox(width: 16),
+                        const Expanded(
+                          child: Text(
+                            'Toncoin',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
                             ),
-                          ],
+                          ),
+                        ),
+                        Text(
+                          service.testnet ? 'Testnet' : 'Mainnet',
+                          style: const TextStyle(color: Colors.black45),
                         ),
                       ],
                     ),
-                  ),
-                  SizedBox(
-                    height: MediaQuery.of(context).size.height / 5,
-                    child: Stack(children: [
-                      LineChart(
-                        sampleData(),
+                    const SizedBox(height: 22),
+                    Text(
+                      '${service.balanceTon} TON',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 32,
+                        color: Colors.black87,
                       ),
-                      Positioned(
-                        bottom: 20,
-                        left: 20,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Gram (TON)',
+                      style: TextStyle(
+                        color: Colors.black45,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    InkWell(
+                      onTap: () => _copyAddress(context),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.blueGrey[50],
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         child: Row(
                           children: [
-                            _dot(size: 18, color: Colors.orangeAccent),
+                            Expanded(
+                              child: Text(
+                                service.address,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.copy, size: 18),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (service.error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(
+                    service.error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ),
+              if (service.lastTransactionHash != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(
+                    'Last transaction: ${service.lastTransactionHash}',
+                    style: const TextStyle(
+                      color: Colors.black54,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: card(
+                      child: InkWell(
+                        onTap: () => _copyAddress(context),
+                        child: const Column(
+                          children: [
+                            CircleAvatar(
+                              radius: 28,
+                              child: Icon(Icons.download),
+                            ),
+                            SizedBox(height: 10),
                             Text(
-                              '1BTC=\$5.483',
+                              'Receive',
                               style: TextStyle(
-                                fontWeight: FontWeight.bold,
                                 fontSize: 18,
+                                color: Colors.black54,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ]),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: card(
+                      child: InkWell(
+                        onTap: () => _showSendSheet(context),
+                        child: const Column(
+                          children: [
+                            CircleAvatar(
+                              radius: 28,
+                              backgroundColor: Colors.blue,
+                              child: Icon(Icons.send, color: Colors.white),
+                            ),
+                            SizedBox(height: 10),
+                            Text(
+                              'Send',
+                              style: TextStyle(
+                                fontSize: 18,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            SizedBox(
-              height: 20,
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: _actionButton(
-                    text: 'Buy',
-                    color: Colors.blue,
-                  ),
-                ),
-                SizedBox(
-                  width: 20,
-                ),
-                Expanded(
-                  child: _actionButton(
-                    text: 'Sell',
-                    color: Colors.pink,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(
-              height: 20,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  LineChartData sampleData() {
-    return LineChartData(
-      lineTouchData: LineTouchData(
-        enabled: false,
-      ),
-      gridData: FlGridData(
-        show: false,
-      ),
-      titlesData: FlTitlesData(
-        bottomTitles: AxisTitles(
-          sideTitles: SideTitles(
-            showTitles: false,
-          ),
-        ),
-        leftTitles: AxisTitles(
-          sideTitles: SideTitles(
-            showTitles: false,
-          ),
-        ),
-        topTitles: AxisTitles(
-          sideTitles: SideTitles(
-            showTitles: false,
-          ),
-        ),
-        rightTitles: AxisTitles(
-          sideTitles: SideTitles(
-            showTitles: false,
-          ),
-        ),
-      ),
-      borderData: FlBorderData(
-        show: false,
-      ),
-      // minX: 0,
-      maxX: 12,
-      maxY: 4,
-      minY: 0,
-      lineBarsData: linesBarData(),
-    );
-  }
-
-  List<LineChartBarData> linesBarData() {
-    return [
-      LineChartBarData(
-        spots: [
-          FlSpot(1, 2),
-          FlSpot(3, 2.8),
-          FlSpot(7, 2.2),
-          FlSpot(10, 2.8),
-          FlSpot(12, 2.6),
-          FlSpot(13, 3),
-        ],
-        isCurved: true,
-        color: Colors.orangeAccent,
-        barWidth: 4,
-        isStrokeCapRound: true,
-        dotData: FlDotData(
-          show: false,
-        ),
-        belowBarData: BarAreaData(
-          show: true,
-          color: Colors.orange[100],
-        ),
-      ),
-    ];
-  }
-
-  Widget _dot({double size = 10, Color color = Colors.black}) {
-    return Container(
-      margin: EdgeInsets.all(10),
-      width: size,
-      height: size,
-      child: ClipRRect(
-        borderRadius: BorderRadius.only(
-            bottomLeft: Radius.circular(20),
-            bottomRight: Radius.circular(20),
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20)),
-        child: Container(
-          color: color,
-        ),
-      ),
-    );
-  }
-
-  Widget _cardWallet(
-      {required String crypto,
-      cryptoShort,
-      iconUrl,
-      total,
-      totalCrypto,
-      required double precent}) {
-    return card(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              Image.network(
-                '$iconUrl',
-                width: 50,
-              ),
-              SizedBox(width: 20),
-              Expanded(
-                child: Text('$crypto',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              Text('$cryptoShort')
+              const SizedBox(height: 20),
             ],
-          ),
-          SizedBox(height: 20),
-          Text(
-            '$totalCrypto',
-            style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 30,
-                color: Colors.black87),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '$total',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                    color: Colors.black38),
-              ),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                    color: precent >= 0 ? Colors.green : Colors.pink,
-                    borderRadius: BorderRadius.all(Radius.circular(30))),
-                child: Text(
-                  precent >= 0 ? '+ $precent %' : '$precent %',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              )
-            ],
-          ),
-          Center(
-            child: Icon(Icons.keyboard_arrow_down,
-                size: 30, color: Colors.black45),
-          )
-        ],
+          );
+        },
       ),
     );
   }
-
-  Widget _actionButton({required Color color, required String text}) {
-    return card(
-        child: Column(
-      children: [
-        ClipOval(
-          child: Material(
-            color: color,
-            child: InkWell(
-              splashColor: Colors.red, // inkwell color
-              child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: Icon(
-                    Icons.attach_money,
-                    color: Colors.white,
-                    size: 25.0,
-                  )),
-              onTap: () {},
-            ),
-          ),
-        ),
-        SizedBox(height: 10),
-        Text('$text', style: TextStyle(fontSize: 24, color: Colors.black54))
-      ],
-    ));
-  }
-}
-
-
-Widget appBar(
-    {required Widget left, required String title, required Widget right}) {
-  return Container(
-    color: Colors.white,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          left,
-          Text(
-            '$title',
-            style: TextStyle(
-              color: Colors.black54,
-              fontSize: 25,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          right
-        ],
-      ),
-    ),
-  );
 }

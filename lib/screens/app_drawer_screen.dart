@@ -5,12 +5,11 @@ import 'package:terna/screens/games/plinko_game_screen.dart';
 import 'package:terna/screens/games/territory_game_screen.dart';
 import 'package:terna/screens/gift_shop/gift_shop_screen.dart';
 import 'package:terna/screens/games/higher_lower_game_screen.dart';
-import 'package:flutter/foundation.dart';
 // import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
 import 'package:terna/screens/games/american_roulette_game.dart';
 import 'package:terna/screens/games/sun_or_moon.dart';
 import 'package:terna/features/telegram_app_root.dart';
-
+import 'package:terna/screens/wallet/wallet_entry_screen.dart';
 
 import 'package:terna/models/ui_models/app_item.dart';
 import 'package:terna/widgets/app_elements/context_menu.dart';
@@ -36,7 +35,7 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
   @override
   void initState() {
     super.initState();
-     _initMiniApp();
+    _initMiniApp();
 
     _apps = [
       AppItem(
@@ -64,6 +63,28 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
           ),
         ),
         screen: const TelegramAppRoot(),
+      ),
+      AppItem(
+        name: 'Wallet',
+        hasDot: true,
+        iconWidget: Container(
+          width: 58,
+          height: 58,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              colors: [Color(0xFF4CA7FF), Color(0xFF0066CC)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: const Icon(
+            Icons.account_balance_wallet,
+            color: Colors.white,
+            size: 30,
+          ),
+        ),
+        screen: const WalletEntryScreen(),
       ),
       AppItem(
         name: 'Roulette',
@@ -643,7 +664,6 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
 
           child: const Icon(Icons.folder, color: Colors.white, size: 28),
         ),
-      
       ),
 
       AppItem(
@@ -701,7 +721,7 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
       ),
       AppItem(
         name: 'Player',
-      
+
         iconWidget: _buildCircleIcon(
           bgColor: Colors.blue,
           child: const Icon(
@@ -754,6 +774,7 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
       child: Center(child: child),
     );
   }
+
   Future<void> _initMiniApp() async {
     // try {
     //   WebApp().init();
@@ -817,7 +838,6 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
     //   print("Button clicked: $buttonId");
     // }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -1020,64 +1040,64 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
                 MaterialPageRoute(builder: (context) => app.screen!),
               );
               if (app.screenaction != null) {
-              //  await phoneStyle();
+                //  await phoneStyle();
               }
             }
           },
-      
+
           borderRadius: BorderRadius.circular(16),
-      
+
           splashColor: Colors.white10,
-      
+
           highlightColor: Colors.transparent,
-      
+
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-      
+
             children: [
               app.iconWidget,
-      
+
               const SizedBox(height: 8),
-      
+
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-      
+
                 mainAxisSize: MainAxisSize.min,
-      
+
                 children: [
                   if (app.hasDot) ...[
                     Container(
                       width: 5,
-      
+
                       height: 5,
-      
+
                       margin: const EdgeInsets.only(right: 4),
-      
+
                       decoration: const BoxDecoration(
                         color: Color(0xFF2196F3),
-      
+
                         shape: BoxShape.circle,
                       ),
                     ),
                   ],
-      
+
                   Flexible(
                     child: Text(
                       app.name,
-      
+
                       maxLines: 1,
-      
+
                       overflow: TextOverflow.ellipsis,
-      
+
                       textAlign: TextAlign.center,
-      
+
                       style: const TextStyle(
                         color: Colors.white,
-      
+
                         fontSize: 12,
-      
+
                         fontWeight: FontWeight.w400,
-      
+
                         letterSpacing: -0.2,
                       ),
                     ),
