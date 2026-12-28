@@ -9,7 +9,6 @@ import 'package:terna/screens/games/higher_lower_game_screen.dart';
 import 'package:terna/screens/games/american_roulette_game.dart';
 import 'package:terna/screens/games/sun_or_moon.dart';
 import 'package:terna/features/telegram_app_root.dart';
-import 'package:terna/screens/wallet/wallet_entry_screen.dart';
 
 import 'package:terna/models/ui_models/app_item.dart';
 import 'package:terna/widgets/app_elements/context_menu.dart';
@@ -63,28 +62,6 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
           ),
         ),
         screen: const TelegramAppRoot(),
-      ),
-      AppItem(
-        name: 'Wallet',
-        hasDot: true,
-        iconWidget: Container(
-          width: 58,
-          height: 58,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [Color(0xFF4CA7FF), Color(0xFF0066CC)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: const Icon(
-            Icons.account_balance_wallet,
-            color: Colors.white,
-            size: 30,
-          ),
-        ),
-        screen: const WalletEntryScreen(),
       ),
       AppItem(
         name: 'Roulette',
