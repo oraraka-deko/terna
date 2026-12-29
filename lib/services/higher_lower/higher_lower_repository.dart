@@ -1,18 +1,22 @@
 import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 
 import '../../models/higher_lower/higher_lower_models.dart';
 import '../api/gateway_api_service.dart';
 
-/// Repository managing user balance, betting transactions, and round history for Higher or Lower.
-/// Supports edge Cloudflare Worker Gateway API synchronization with graceful local offline demo fallback.
+/// Repository managing shared user inventory, bets, and round history for Higher or Lower.
+/// Gateway synchronization remains optional.
 class HigherLowerRepository {
   final GatewayApiService _api = GatewayApiService();
 
-  int _starsBalance = 100;
-  double _gramBalance = 10.0;
+  UserInventory _inventory;
 
-  int get starsBalance => _starsBalance;
-  double get gramBalance => _gramBalance;
+  HigherLowerRepository({UserInventory inventory = const UserInventory()})
+    : _inventory = inventory;
+
+  UserInventory get inventory => _inventory;
+  int get starsBalance => _inventory.starsBalance;
+  double get gramBalance => _inventory.gramBalance;
 
   final List<HigherLowerRoundHistory> _history = [];
   List<HigherLowerRoundHistory> get history => List.unmodifiable(_history);
@@ -21,14 +25,20 @@ class HigherLowerRepository {
   bool debitBet(double amount, Currency currency) {
     if (currency == Currency.stars) {
       final stars = amount.round();
-      if (_starsBalance >= stars) {
-        _starsBalance -= stars;
+      if (_inventory.starsBalance >= stars) {
+        _inventory = _inventory.copyWith(
+          starsBalance: _inventory.starsBalance - stars,
+        );
         return true;
       }
       return false;
     } else {
-      if (_gramBalance >= amount) {
-        _gramBalance = double.parse((_gramBalance - amount).toStringAsFixed(3));
+      if (_inventory.gramBalance >= amount) {
+        _inventory = _inventory.copyWith(
+          gramBalance: double.parse(
+            (_inventory.gramBalance - amount).toStringAsFixed(3),
+          ),
+        );
         return true;
       }
       return false;
@@ -38,9 +48,15 @@ class HigherLowerRepository {
   /// Credits collected winnings to user balance
   void creditWin(double amount, Currency currency) {
     if (currency == Currency.stars) {
-      _starsBalance += amount.round();
+      _inventory = _inventory.copyWith(
+        starsBalance: _inventory.starsBalance + amount.round(),
+      );
     } else {
-      _gramBalance = double.parse((_gramBalance + amount).toStringAsFixed(3));
+      _inventory = _inventory.copyWith(
+        gramBalance: double.parse(
+          (_inventory.gramBalance + amount).toStringAsFixed(3),
+        ),
+      );
     }
   }
 
@@ -53,17 +69,24 @@ class HigherLowerRepository {
   }
 
   /// Optional remote sync with Cloudflare Edge Gateway
-  Future<Map<String, dynamic>?> syncStartOnGateway(double betAmount, Currency currency) async {
+  Future<Map<String, dynamic>?> syncStartOnGateway(
+    double betAmount,
+    Currency currency,
+  ) async {
     try {
       final res = await _api.startHigherLower(
         currency: currency == Currency.stars ? 'stars' : '💎',
         betAmount: betAmount,
       );
       if (res['starsBalance'] != null) {
-        _starsBalance = (res['starsBalance'] as num).toInt();
+        _inventory = _inventory.copyWith(
+          starsBalance: (res['starsBalance'] as num).toInt(),
+        );
       }
       if (res['gramBalance'] != null) {
-        _gramBalance = (res['gramBalance'] as num).toDouble();
+        _inventory = _inventory.copyWith(
+          gramBalance: (res['gramBalance'] as num).toDouble(),
+        );
       }
       return res;
     } catch (_) {
@@ -83,10 +106,14 @@ class HigherLowerRepository {
     try {
       final res = await _api.cashOutHigherLower();
       if (res['starsBalance'] != null) {
-        _starsBalance = (res['starsBalance'] as num).toInt();
+        _inventory = _inventory.copyWith(
+          starsBalance: (res['starsBalance'] as num).toInt(),
+        );
       }
       if (res['gramBalance'] != null) {
-        _gramBalance = (res['gramBalance'] as num).toDouble();
+        _inventory = _inventory.copyWith(
+          gramBalance: (res['gramBalance'] as num).toDouble(),
+        );
       }
       return res;
     } catch (_) {

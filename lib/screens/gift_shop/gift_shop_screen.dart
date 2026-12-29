@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/gifts/gift_item.dart';
+import 'package:terna/providers/inventory/user_inventory.dart';
+
 import '../../features/gift_shop/view_models/gift_shop_view_model.dart';
-import '../../models/gift_shop/gift_shop_models.dart';
 import '../../widgets/gift_shop/gift_shop_header_widget.dart';
 import '../../widgets/gift_shop/gift_shop_play_banner_widget.dart';
 import '../../widgets/gift_shop/gift_shop_category_tabs_widget.dart';
@@ -17,26 +19,20 @@ import '../../widgets/gift_shop/gift_shop_my_gifts_widget.dart';
 /// Main screen for the Gift Shop App Item.
 /// Features high modularity with independent layer widgets, responsive layout,
 /// animated Lottie .tgs Telegram gifts, and interactive collection filtering.
-class GiftShopScreen extends StatefulWidget {
+class GiftShopScreen extends ConsumerStatefulWidget {
   const GiftShopScreen({super.key});
 
   @override
-  State<GiftShopScreen> createState() => _GiftShopScreenState();
+  ConsumerState<GiftShopScreen> createState() => _GiftShopScreenState();
 }
 
-class _GiftShopScreenState extends State<GiftShopScreen> {
+class _GiftShopScreenState extends ConsumerState<GiftShopScreen> {
   late final GiftShopViewModel _viewModel;
-
-  @override
-  void initState() {
-    super.initState();
-    _viewModel = GiftShopViewModel();
-    _viewModel.init();
-  }
+  bool _viewModelInitialized = false;
 
   @override
   void dispose() {
-    _viewModel.dispose();
+    if (_viewModelInitialized) _viewModel.dispose();
     super.dispose();
   }
 
@@ -88,7 +84,9 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
               const Icon(Icons.check_circle_rounded, color: Color(0xFF4ADE80)),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('Purchased ${item.name} (${item.editionNumber})! Added to My Gifts.'),
+                child: Text(
+                  'Purchased ${item.name} (${item.editionNumber})! Added to My Gifts.',
+                ),
               ),
             ],
           ),
@@ -117,16 +115,39 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final inventoryState = ref.watch(userInventoryProvider);
+    if (inventoryState.hasError) {
+      return Scaffold(
+        body: Center(
+          child: Text('Unable to load inventory: ${inventoryState.error}'),
+        ),
+      );
+    }
+    if (!inventoryState.hasValue) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_viewModelInitialized) {
+      _viewModel = GiftShopViewModel(
+        inventory: inventoryState.requireValue,
+        onInventoryChanged: (inventory) {
+          ref.read(userInventoryProvider.notifier).setInventory(inventory);
+        },
+      );
+      _viewModel.init();
+      _viewModelInitialized = true;
+    }
+
     return AnimatedBuilder(
       animation: _viewModel,
       builder: (context, _) {
-        final activeCollection = _viewModel.filterState.selectedCollectionId != null
+        final activeCollection =
+            _viewModel.filterState.selectedCollectionId != null
             ? _viewModel.collections
-                .firstWhere(
-                  (c) => c.id == _viewModel.filterState.selectedCollectionId,
-                  orElse: () => _viewModel.collections.first,
-                )
-                .name
+                  .firstWhere(
+                    (c) => c.id == _viewModel.filterState.selectedCollectionId,
+                    orElse: () => _viewModel.collections.first,
+                  )
+                  .name
             : null;
 
         return Scaffold(
@@ -148,14 +169,16 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
                     Expanded(
                       child: _viewModel.isLoading
                           ? const Center(
-                              child: CircularProgressIndicator(color: Color(0xFF38BDF8)),
+                              child: CircularProgressIndicator(
+                                color: Color(0xFF38BDF8),
+                              ),
                             )
                           : _viewModel.selectedBottomNavIndex == 2
-                              ? GiftShopMyGiftsWidget(
-                                  inventory: _viewModel.userInventory,
-                                  onGiftTap: _openDetailsModal,
-                                )
-                              : _buildStoreView(activeCollection),
+                          ? GiftShopMyGiftsWidget(
+                              inventory: _viewModel.userInventory,
+                              onGiftTap: _openDetailsModal,
+                            )
+                          : _buildStoreView(activeCollection),
                     ),
                   ],
                 ),
@@ -170,7 +193,9 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
                     } else if (index == 3) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Halloween Spooky Gifts event starts soon!'),
+                          content: Text(
+                            'Halloween Spooky Gifts event starts soon!',
+                          ),
                           duration: Duration(seconds: 2),
                         ),
                       );
@@ -245,4 +270,3 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
     );
   }
 }
-

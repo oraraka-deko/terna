@@ -1,10 +1,9 @@
 import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:terna/models/gifts/gift_item.dart';
-import 'package:terna/models/inventory/user_inventory.dart';
-import '../../models/gift_shop/gift_shop_models.dart';
 
-/// Repository handling Gift Shop catalog data, collections, and demo user inventory.
+/// Repository handling Gift Shop catalog data and collections.
 class GiftShopRepository {
   List<GiftItem> _cachedCatalog = [];
 
@@ -13,7 +12,9 @@ class GiftShopRepository {
     if (_cachedCatalog.isNotEmpty) return _cachedCatalog;
 
     try {
-      final jsonStr = await rootBundle.loadString('assets/telegram/gifts/telegram_gifts.json');
+      final jsonStr = await rootBundle.loadString(
+        'assets/telegram/gifts/telegram_gifts.json',
+      );
       final dynamic decoded = jsonDecode(jsonStr);
       if (decoded is List) {
         _cachedCatalog = decoded
@@ -124,20 +125,6 @@ class GiftShopRepository {
     ];
   }
 
-
-  ///TODO loading from user inventory
-  Future<UserInventory> loadInitialPlaceholderInventory() async {
-    final catalog = await loadCatalog();
-
-    final placeholderOwned = catalog.take(25).toList();
-
-    return UserInventory(
-      starsBalance: 0,
-      gramBalance: 0.00000,
-      ownedGifts: placeholderOwned,
-    );
-  }
-
   static final List<GiftItem> _fallbackItems = [
     const GiftItem(
       giftId: '5170145012310081615',
@@ -173,4 +160,3 @@ class GiftShopRepository {
     ),
   ];
 }
-

@@ -1,28 +1,31 @@
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:crypto/crypto.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/territory_game/territory_models.dart';
 import 'package:terna/services/territory_game/npc_engine_service.dart';
 import 'package:terna/services/territory_game/territory_slicing_service.dart';
 import 'package:terna/services/territory_game/territory_physics_service.dart';
 
-/// Repository managing Territory PvP rounds, mock user wallet balances, and game history
+/// Repository managing Territory PvP rounds, user inventory, and game history.
 class TerritoryGameRepository {
-  // PLACEHOLDER: Demo user wallet balances until real backend integration
-  double _usergramBalance = 10.0;
-  int _userStarsBalance = 100;
+  UserInventory _inventory;
 
-  double get usergramBalance => _usergramBalance;
-  int get userStarsBalance => _userStarsBalance;
+  TerritoryGameRepository({UserInventory inventory = const UserInventory()})
+    : _inventory = inventory {
+    _initDemoHistory();
+  }
+
+  UserInventory get inventory => _inventory;
+  double get usergramBalance => _inventory.gramBalance;
+  int get userStarsBalance => _inventory.starsBalance;
 
   int _roundCounter = 10842;
   final List<RoundHistoryRecord> _historyRecords = [];
 
-  List<RoundHistoryRecord> get historyRecords => List.unmodifiable(_historyRecords);
-
-  TerritoryGameRepository() {
-    _initDemoHistory();
-  }
+  List<RoundHistoryRecord> get historyRecords =>
+      List.unmodifiable(_historyRecords);
 
   void _initDemoHistory() {
     // PLACEHOLDER: Initial historical rounds for instant video playback testing
@@ -51,7 +54,9 @@ class TerritoryGameRepository {
       ),
     ];
 
-    final territories = TerritorySlicingService.computeProportionalTerritories(demoPlayers);
+    final territories = TerritorySlicingService.computeProportionalTerritories(
+      demoPlayers,
+    );
     final traj = TerritoryPhysicsService.simulateAirHockeyFlight(
       seed: 10841,
       winnerPlayerId: 'user_demo_1',
@@ -59,32 +64,36 @@ class TerritoryGameRepository {
       durationMs: 8000.0,
     );
 
-    _historyRecords.add(RoundHistoryRecord(
-      roundId: 10841,
-      winner: RoundWinner(
-        playerId: 'user_demo_1',
-        username: '@amsexyledy',
-        avatar: 'assets/npc/avatars/7660412004.jpg',
-        color: kVibrantTerritoryColors[0],
-        payoutTon: 2.375,
-        payoutStars: 0,
-        winnerPercentage: 60.0,
+    _historyRecords.add(
+      RoundHistoryRecord(
+        roundId: 10841,
+        winner: RoundWinner(
+          playerId: 'user_demo_1',
+          username: '@amsexyledy',
+          avatar: 'assets/npc/avatars/7660412004.jpg',
+          color: kVibrantTerritoryColors[0],
+          payoutTon: 2.375,
+          payoutStars: 0,
+          winnerPercentage: 60.0,
+        ),
+        players: demoPlayers,
+        totalPotTon: 2.5,
+        totalPotStars: 0,
+        trajectory: traj,
+        serverSeedHash:
+            'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        revealedServerSeed: 'territory_seed_round_10841_secret_proven_fair',
+        timestamp: DateTime.now().subtract(const Duration(minutes: 2)),
+        isPlaceholder: true,
       ),
-      players: demoPlayers,
-      totalPotTon: 2.5,
-      totalPotStars: 0,
-      trajectory: traj,
-      serverSeedHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-      revealedServerSeed: 'territory_seed_round_10841_secret_proven_fair',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 2)),
-      isPlaceholder: true,
-    ));
+    );
   }
 
   /// Creates a new fresh round state
   CurrentRoundState createNewRound() {
     _roundCounter++;
-    final rawSeed = 'territory_round_${_roundCounter}_${math.Random().nextInt(9999999)}';
+    final rawSeed =
+        'territory_round_${_roundCounter}_${math.Random().nextInt(9999999)}';
     final seedHash = sha256.convert(utf8.encode(rawSeed)).toString();
 
     // Initial table with 1 or 2 NPC bets to keep the arena warm
@@ -95,7 +104,9 @@ class TerritoryGameRepository {
       status: RoundStatus.bettingOpen,
       bets: [initialNpcBet],
       totalPotTon: initialNpcBet.currency == '💎' ? initialNpcBet.amount : 0.0,
-      totalPotStars: initialNpcBet.currency == 'stars' ? initialNpcBet.amount.toInt() : 0,
+      totalPotStars: initialNpcBet.currency == 'stars'
+          ? initialNpcBet.amount.toInt()
+          : 0,
       timeRemainingMs: 15000,
       serverSeedHash: seedHash,
       revealedServerSeed: rawSeed,
@@ -107,13 +118,21 @@ class TerritoryGameRepository {
   /// Deducts bet from user balance
   bool debitUserBalance(String currency, double amount) {
     if (currency == '💎') {
-      if (_usergramBalance < amount) return false;
-      _usergramBalance = double.parse((_usergramBalance - amount).toStringAsFixed(3));
+      if (_inventory.gramBalance < amount) return false;
+      _setInventory(
+        _inventory.copyWith(
+          gramBalance: double.parse(
+            (_inventory.gramBalance - amount).toStringAsFixed(3),
+          ),
+        ),
+      );
       return true;
     } else {
       final intStars = amount.toInt();
-      if (_userStarsBalance < intStars) return false;
-      _userStarsBalance -= intStars;
+      if (_inventory.starsBalance < intStars) return false;
+      _setInventory(
+        _inventory.copyWith(starsBalance: _inventory.starsBalance - intStars),
+      );
       return true;
     }
   }
@@ -121,11 +140,23 @@ class TerritoryGameRepository {
   /// Credits payout to user balance
   void creditUserPayout(double ton, int stars) {
     if (ton > 0) {
-      _usergramBalance = double.parse((_usergramBalance + ton).toStringAsFixed(3));
+      _setInventory(
+        _inventory.copyWith(
+          gramBalance: double.parse(
+            (_inventory.gramBalance + ton).toStringAsFixed(3),
+          ),
+        ),
+      );
     }
     if (stars > 0) {
-      _userStarsBalance += stars;
+      _setInventory(
+        _inventory.copyWith(starsBalance: _inventory.starsBalance + stars),
+      );
     }
+  }
+
+  void _setInventory(UserInventory inventory) {
+    _inventory = inventory;
   }
 
   /// Archives completed round to history

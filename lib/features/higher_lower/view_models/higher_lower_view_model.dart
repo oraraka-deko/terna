@@ -1,6 +1,9 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
+
 import '../../../models/higher_lower/higher_lower_models.dart';
 import '../../../services/higher_lower/higher_lower_odds_service.dart';
 import '../../../services/higher_lower/higher_lower_repository.dart';
@@ -10,6 +13,7 @@ import '../../../services/higher_lower/higher_lower_audio_service.dart';
 class HigherLowerViewModel extends ChangeNotifier {
   final HigherLowerRepository _repository;
   final Random _random;
+  final void Function(UserInventory)? _onInventoryChanged;
 
   HigherLowerRoundState _state = HigherLowerRoundState.idle;
   HigherLowerRoundState get state => _state;
@@ -39,8 +43,11 @@ class HigherLowerViewModel extends ChangeNotifier {
   HigherLowerViewModel({
     HigherLowerRepository? repository,
     Random? random,
-  })  : _repository = repository ?? HigherLowerRepository(),
-        _random = random ?? Random();
+    UserInventory inventory = const UserInventory(),
+    void Function(UserInventory)? onInventoryChanged,
+  }) : _repository = repository ?? HigherLowerRepository(inventory: inventory),
+       _random = random ?? Random(),
+       _onInventoryChanged = onInventoryChanged;
 
   HigherLowerRepository get repository => _repository;
 
@@ -144,6 +151,7 @@ class HigherLowerViewModel extends ChangeNotifier {
     if (!debited) {
       return false;
     }
+    _onInventoryChanged?.call(_repository.inventory);
 
     _initFreshDeck();
     _drawnHistory.clear();
@@ -218,6 +226,7 @@ class HigherLowerViewModel extends ChangeNotifier {
 
     final winAmount = potentialPayout;
     _repository.creditWin(winAmount, _currency);
+    _onInventoryChanged?.call(_repository.inventory);
 
     _state = HigherLowerRoundState.collected;
     HigherLowerAudioService.playCollect();
@@ -265,4 +274,3 @@ class HigherLowerViewModel extends ChangeNotifier {
     return _deck.removeLast();
   }
 }
-

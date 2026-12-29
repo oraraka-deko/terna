@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:terna/models/assets_type.dart';
+import 'package:terna/providers/inventory/user_inventory.dart';
+
 import '../../features/higher_lower/view_models/higher_lower_view_model.dart';
 import '../../models/higher_lower/higher_lower_models.dart';
 import '../../widgets/higher_lower/higher_lower_header_widget.dart';
@@ -13,25 +16,21 @@ import '../../widgets/higher_lower/higher_lower_history_dialog.dart';
 
 /// Screen for the Higher or Lower card guessing game.
 /// Single-player, turn-based streak-multiplier card game supporting TON and Stars.
-class HigherLowerGameScreen extends StatefulWidget {
+class HigherLowerGameScreen extends ConsumerStatefulWidget {
   const HigherLowerGameScreen({super.key});
 
   @override
-  State<HigherLowerGameScreen> createState() => _HigherLowerGameScreenState();
+  ConsumerState<HigherLowerGameScreen> createState() =>
+      _HigherLowerGameScreenState();
 }
 
-class _HigherLowerGameScreenState extends State<HigherLowerGameScreen> {
+class _HigherLowerGameScreenState extends ConsumerState<HigherLowerGameScreen> {
   late final HigherLowerViewModel _viewModel;
-
-  @override
-  void initState() {
-    super.initState();
-    _viewModel = HigherLowerViewModel();
-  }
+  bool _viewModelInitialized = false;
 
   @override
   void dispose() {
-    _viewModel.dispose();
+    if (_viewModelInitialized) _viewModel.dispose();
     super.dispose();
   }
 
@@ -52,10 +51,32 @@ class _HigherLowerGameScreenState extends State<HigherLowerGameScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final inventoryState = ref.watch(userInventoryProvider);
+    if (inventoryState.hasError) {
+      return Scaffold(
+        body: Center(
+          child: Text('Unable to load inventory: ${inventoryState.error}'),
+        ),
+      );
+    }
+    if (!inventoryState.hasValue) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_viewModelInitialized) {
+      _viewModel = HigherLowerViewModel(
+        inventory: inventoryState.requireValue,
+        onInventoryChanged: (inventory) {
+          ref.read(userInventoryProvider.notifier).setInventory(inventory);
+        },
+      );
+      _viewModelInitialized = true;
+    }
+
     return AnimatedBuilder(
       animation: _viewModel,
       builder: (context, _) {
-        final isInteractive = _viewModel.state == HigherLowerRoundState.playing ||
+        final isInteractive =
+            _viewModel.state == HigherLowerRoundState.playing ||
             _viewModel.state == HigherLowerRoundState.correct;
 
         return Scaffold(
@@ -125,9 +146,11 @@ class _HigherLowerGameScreenState extends State<HigherLowerGameScreen> {
                           betAmount: _viewModel.betAmount,
                           currency: _viewModel.currency,
                           maxWin: _viewModel.maxWinPreview,
-                          isInteractive: _viewModel.state == HigherLowerRoundState.idle ||
+                          isInteractive:
+                              _viewModel.state == HigherLowerRoundState.idle ||
                               _viewModel.state == HigherLowerRoundState.wrong ||
-                              _viewModel.state == HigherLowerRoundState.collected,
+                              _viewModel.state ==
+                                  HigherLowerRoundState.collected,
                           onBetChanged: _viewModel.setBetAmount,
                           onCurrencyChanged: _viewModel.setCurrency,
                         ),
@@ -177,4 +200,3 @@ class _HigherLowerGameScreenState extends State<HigherLowerGameScreen> {
     );
   }
 }
-

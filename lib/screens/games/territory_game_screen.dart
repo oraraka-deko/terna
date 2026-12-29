@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:terna/features/territory_game/view_models/territory_game_view_model.dart';
 import 'package:terna/models/territory_game/territory_models.dart';
+import 'package:terna/providers/inventory/user_inventory.dart';
 import 'package:terna/services/territory_game/territory_audio_service.dart';
 import 'package:terna/widgets/territory_game/territory_canvas_widget.dart';
 import 'package:terna/widgets/territory_game/pool_info_widget.dart';
@@ -12,30 +14,47 @@ import 'package:terna/widgets/territory_game/territory_replay_modal.dart';
 import 'package:terna/widgets/territory_game/territory_provably_fair_modal.dart';
 
 /// Flagship Territory Jackpot / PvP Territory Screen
-class TerritoryGameScreen extends StatefulWidget {
+class TerritoryGameScreen extends ConsumerStatefulWidget {
   const TerritoryGameScreen({super.key});
 
   @override
-  State<TerritoryGameScreen> createState() => _TerritoryGameScreenState();
+  ConsumerState<TerritoryGameScreen> createState() =>
+      _TerritoryGameScreenState();
 }
 
-class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
+class _TerritoryGameScreenState extends ConsumerState<TerritoryGameScreen> {
   late final TerritoryGameViewModel _viewModel;
-
-  @override
-  void initState() {
-    super.initState();
-    _viewModel = TerritoryGameViewModel();
-  }
+  bool _viewModelInitialized = false;
 
   @override
   void dispose() {
-   _viewModel.dispose();
+    if (_viewModelInitialized) _viewModel.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final inventoryState = ref.watch(userInventoryProvider);
+    if (inventoryState.hasError) {
+      return Scaffold(
+        body: Center(
+          child: Text('Unable to load inventory: ${inventoryState.error}'),
+        ),
+      );
+    }
+    if (!inventoryState.hasValue) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_viewModelInitialized) {
+      _viewModel = TerritoryGameViewModel(
+        inventory: inventoryState.requireValue,
+        onInventoryChanged: (inventory) {
+          ref.read(userInventoryProvider.notifier).setInventory(inventory);
+        },
+      );
+      _viewModelInitialized = true;
+    }
+
     return AnimatedBuilder(
       animation: _viewModel,
       builder: (context, _) {
@@ -76,7 +95,9 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
             actions: [
               IconButton(
                 icon: Icon(
-                  TerritoryAudioService.soundEnabled ? Icons.volume_up : Icons.volume_off,
+                  TerritoryAudioService.soundEnabled
+                      ? Icons.volume_up
+                      : Icons.volume_off,
                   color: Colors.white.withValues(alpha: 0.7),
                   size: 20,
                 ),
@@ -108,7 +129,10 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 440),
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -136,7 +160,9 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
                                   cameraPanX: _viewModel.cameraPanX,
                                   cameraPanY: _viewModel.cameraPanY,
                                   winnerPlayerId: roundState.winningPlayerId,
-                                  isCelebrating: roundState.status == RoundStatus.winnerCelebration,
+                                  isCelebrating:
+                                      roundState.status ==
+                                      RoundStatus.winnerCelebration,
                                 ),
                                 const SizedBox(height: 12),
 
@@ -146,7 +172,10 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
                                   usergramBalance: _viewModel.usergramBalance,
                                   userStarsBalance: _viewModel.userStarsBalance,
                                   onPlaceBet: (curr, amt) {
-                                    _viewModel.placeUserBet(currency: curr, amount: amt);
+                                    _viewModel.placeUserBet(
+                                      currency: curr,
+                                      amount: amt,
+                                    );
                                   },
                                 ),
                                 const SizedBox(height: 12),
@@ -155,7 +184,8 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
                                 PlayerRosterWidget(
                                   bets: roundState.bets,
                                   serverSeedHash: roundState.serverSeedHash,
-                                  onOpenProvablyFair: () => _viewModel.setShowProvablyFairModal(true),
+                                  onOpenProvablyFair: () =>
+                                      _viewModel.setShowProvablyFairModal(true),
                                 ),
                                 const SizedBox(height: 24),
                               ] else ...[
@@ -163,7 +193,8 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
                                 TerritoryHistoryTab(
                                   historyRecords: _viewModel.historyRecords,
                                   onWatchReplay: _viewModel.openReplay,
-                                  onBackToGame: () => _viewModel.setActiveTab('current'),
+                                  onBackToGame: () =>
+                                      _viewModel.setActiveTab('current'),
                                 ),
                                 const SizedBox(height: 24),
                               ],
@@ -214,4 +245,3 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
     );
   }
 }
-
