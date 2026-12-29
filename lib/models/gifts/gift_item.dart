@@ -53,6 +53,51 @@ abstract class GiftItem with _$GiftItem {
   factory GiftItem.fromJson(Map<String, dynamic> json) =>
       _$GiftItemFromJson(json);
 
+  /// Parses one row from assets/telegram/gifts/telegram_gifts.json (snake_case keys).
+  factory GiftItem.fromCatalogJson(Map<String, dynamic> json, {int index = 0}) {
+    final giftId = json['gift_id']?.toString() ?? '';
+    final name = json['name']?.toString() ?? 'Gift';
+    final priceStars = (json['price_stars'] as num?)?.toInt() ?? 25;
+
+    final priceGram = double.parse(
+      ((priceStars * 0.08) + ((giftId.hashCode % 500) / 100.0)).toStringAsFixed(2),
+    );
+
+    final editionSeed = (giftId.hashCode.abs() % 900000) + 100000;
+    final editionNumber = '#$editionSeed';
+
+    final isUpgradeable = json['is_upgradeable'] == true || (index % 3 == 0);
+    final gradient = _extractGradient(json, index);
+
+    final models = <String>[];
+    if (json['sample_models'] is List) {
+      for (final m in json['sample_models']) {
+        if (m is Map && m['name'] != null) {
+          models.add(m['name'].toString());
+        }
+      }
+    }
+
+    return GiftItem(
+      giftId: giftId,
+      name: name,
+      priceStars: priceStars,
+      priceGram: priceGram,
+      totalStock: (json['total_stock'] as num?)?.toInt() ?? 10000,
+      isUpgradeable: isUpgradeable,
+      editionNumber: editionNumber,
+      hasCloverBadge: index % 2 == 0,
+      hasPickaxeBadge: isUpgradeable,
+      modelCount: (json['model_count'] as num?)?.toInt() ?? models.length,
+      backdropCount: (json['backdrop_count'] as num?)?.toInt() ?? 3,
+      symbolCount: (json['symbol_count'] as num?)?.toInt() ?? 2,
+      backgroundGradient: gradient,
+      sampleModelNames: models,
+      releaseTag: index < 5 ? 'NEW' : null,
+      isPlaceholder: false,
+    );
+  }
+
   String get tgsPath => 'assets/telegram/gifts/tgs/gift_$giftId.tgs';
   String get webpPath => 'assets/telegram/gifts/webp/gift_$giftId.webp';
   String get pngPath => 'assets/telegram/gifts/png/gift_$giftId.png';

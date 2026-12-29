@@ -1,6 +1,7 @@
 
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/providers/inventory/user_inventory.dart';
 import 'package:terna/screens/app_drawer_screen.dart';
 import 'package:flutter/material.dart';
@@ -72,21 +73,24 @@ class LauncherApp extends ConsumerWidget {
   const LauncherApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
- ref.watch(userInventoryProvider);
-    return  MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark().copyWith(
+Widget build(BuildContext context, WidgetRef ref) {
+  final inventoryAsync = ref.watch(userInventoryProvider);
 
-        scaffoldBackgroundColor: Colors.black,
-
+  return MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: Colors.black,
+    ),
+    home: inventoryAsync.when(
+      loading: () => const Center(
+        child: CircularProgressIndicator(),
       ),
-
-      home: const AppDrawerScreen(),
-      );
-  
-  }
-}
-
-
-
+      error: (error, stack) => Center(
+        child: Text('Error: $error'),
+      ),
+      data: (inventory) => AppDrawerScreen(
+        inv: inventory,
+      ),
+    ),
+  );
+}}

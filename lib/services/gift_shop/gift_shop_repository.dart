@@ -17,9 +17,13 @@ class GiftShopRepository {
       );
       final dynamic decoded = jsonDecode(jsonStr);
       if (decoded is List) {
+        var index = 0;
         _cachedCatalog = decoded
             .map((item) {
-              final g = GiftItem.fromJson(item as Map<String, dynamic>);
+              final g = GiftItem.fromCatalogJson(
+                item as Map<String, dynamic>,
+                index: index++,
+              );
               return g;
             })
             .where((g) => g.giftId.isNotEmpty)

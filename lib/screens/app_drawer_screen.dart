@@ -1,3 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
+import 'package:terna/providers/inventory/user_inventory.dart';
+import 'package:terna/screens/games/ball_escape_screen.dart';
 import 'package:terna/screens/games/mines_arena_game.dart';
 import 'package:terna/screens/games/upgrade_game_screen.dart';
 import 'package:terna/screens/games/tower_game_screen.dart';
@@ -15,15 +19,17 @@ import 'package:terna/testing_dev/inventory_adjuster.dart';
 import 'package:terna/widgets/app_elements/context_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_context_menu/flutter_context_menu.dart';
+import 'package:terna/widgets/balance_statusbar.dart';
 
-class AppDrawerScreen extends StatefulWidget {
-  const AppDrawerScreen({super.key});
+class AppDrawerScreen extends ConsumerStatefulWidget {
+  UserInventory inv;
+   AppDrawerScreen({super.key, required this.inv});
 
   @override
-  State<AppDrawerScreen> createState() => _AppDrawerScreenState();
+  ConsumerState<AppDrawerScreen> createState() => _AppDrawerScreenState();
 }
 
-class _AppDrawerScreenState extends State<AppDrawerScreen> {
+class _AppDrawerScreenState extends ConsumerState<AppDrawerScreen> {
   // Sample dataset replicating the screenshot
   String _colorScheme = 'Not initialized';
   double _viewportHeight = 0.0;
@@ -36,6 +42,7 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
   void initState() {
     super.initState();
     _initMiniApp();
+
 
     _apps = [
       AppItem(
@@ -168,6 +175,38 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
         ),
         screen: const SunOrMoonGameScreen(),
       ),
+            AppItem(
+        name: 'Ball Escape',
+        hasDot: true,
+        iconWidget: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFF38BDF8), width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.4),
+                blurRadius: 10,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: const Center(
+            child: Icon(
+              Icons.radio_button_checked_rounded,
+              color: Color(0xFF38BDF8),
+              size: 28,
+            ),
+          ),
+        ),
+        screen:  BallEscapeScreen(unv: widget.inv),
+      ),
       AppItem(
         name: 'Mines Arena',
         hasDot: true,
@@ -204,7 +243,9 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
             ),
           ),
         ),
-        screen: const MinesArenaGameScreen(),
+        screen: MinesArenaGameScreen(inventory: widget.inv, onInventoryChanged: (updated) {
+        ref.read(userInventoryProvider.notifier).setInventory(updated);
+      },),
       ),
       AppItem(
         name: 'Upgrade Game',
@@ -734,7 +775,6 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
     ];
   }
 
-  // Circular Icon Helper
 
   Widget _buildCircleIcon({required Color bgColor, required Widget child}) {
     return Container(
@@ -896,7 +936,10 @@ class _AppDrawerScreenState extends State<AppDrawerScreen> {
                           ),
                         ],
                       ),
+Spacer(),
+InventoryStatus(inv: widget.inv),
 
+    const SizedBox(width: 10),
                       // Settings Icon
                       IconButton(
                         onPressed: () {},

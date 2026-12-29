@@ -48,7 +48,7 @@ class _PlinkoGameScreenState extends ConsumerState<PlinkoGameScreen>
 
   @override
   void dispose() {
-    _viewModel!?.dispose();
+    _viewModel!.dispose();
     super.dispose();
   }
 

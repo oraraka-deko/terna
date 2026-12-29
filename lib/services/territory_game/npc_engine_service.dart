@@ -15,8 +15,10 @@ class NpcEngineService {
     if (_isLoaded && _cachedNpcs.isNotEmpty) return;
 
     try {
-      final csvString = await rootBundle.loadString('assets/npc/users_202610120424.csv');
+      final csvString =
+          await rootBundle.loadString('assets/npc/users_202610120424.csv');
       final lines = const LineSplitter().convert(csvString);
+      final byUserId = <String, NpcProfile>{};
 
       // Skip header line
       for (int i = 1; i < lines.length; i++) {
@@ -26,6 +28,8 @@ class NpcEngineService {
         final parts = _parseCsvLine(line);
         if (parts.length >= 6) {
           final userId = parts[0];
+          if (userId.isEmpty || byUserId.containsKey(userId)) continue;
+
           final username = parts[2];
           final firstName = parts[3];
           final lastName = parts[4];
@@ -33,27 +37,33 @@ class NpcEngineService {
 
           String avatarAsset = '';
           if (rawAvatar.isNotEmpty) {
-            // Local asset file in assets/npc/avatars/<userId>.jpg
             avatarAsset = 'assets/npc/avatars/$userId.jpg';
           }
 
-          _cachedNpcs.add(NpcProfile(
+          byUserId[userId] = NpcProfile(
             userId: userId,
             username: username,
             firstName: firstName,
             lastName: lastName,
             avatarAssetPath: avatarAsset,
-          ));
+          );
         }
       }
+
+      _cachedNpcs
+        ..clear()
+        ..addAll(byUserId.values);
       _isLoaded = true;
+      if (_cachedNpcs.isEmpty) {
+        _loadFallbackNpcs();
+      }
     } catch (_) {
-      // Fallback fallback simulated players if bundle load fails
       _loadFallbackNpcs();
     }
   }
 
   static void _loadFallbackNpcs() {
+    _cachedNpcs.clear();
     _cachedNpcs.addAll([
       const NpcProfile(
         userId: '7660412004',
@@ -122,46 +132,61 @@ class NpcEngineService {
     return result;
   }
 
-  /// Gets a random NPC profile
-  static NpcProfile getRandomNpc([Set<String>? excludedUserIds]) {
+  static String npcPlayerId(String npcUserId) => 'npc_$npcUserId';
+
+  /// True if this NPC identity already has a seat in [occupiedPlayerIds].
+  static bool isNpcIdentityTaken(
+    NpcProfile npc,
+    Set<String> occupiedPlayerIds,
+  ) {
+    final id = npc.userId;
+    if (occupiedPlayerIds.contains(id)) return true;
+    if (occupiedPlayerIds.contains(npcPlayerId(id))) return true;
+    return false;
+  }
+
+  /// Picks a random NPC not already seated this round. Returns null if none left.
+  static NpcProfile? pickRandomNpc(Set<String> occupiedPlayerIds) {
     if (_cachedNpcs.isEmpty) {
       _loadFallbackNpcs();
     }
-    final eligible = (excludedUserIds != null && excludedUserIds.isNotEmpty)
-        ? _cachedNpcs.where((n) => !excludedUserIds.contains(n.userId)).toList()
-        : _cachedNpcs;
 
-    if (eligible.isEmpty) return _cachedNpcs.first;
+    final eligible = _cachedNpcs
+        .where((n) => !isNpcIdentityTaken(n, occupiedPlayerIds))
+        .toList();
+
+    if (eligible.isEmpty) return null;
     return eligible[_random.nextInt(eligible.length)];
   }
 
-  /// Generates an NPC player bet
-  static PlayerBet generateNpcBet({
-    required int index,
-    Set<String>? existingPlayerIds,
+  /// [seatIndex] is this player's position in the round roster (0-based).
+  /// Returns null when every NPC is already in the round.
+  static PlayerBet? generateNpcBet({
+    required int seatIndex,
+    Set<String>? occupiedPlayerIds,
     String preferredCurrency = '💎',
   }) {
-    final npc = getRandomNpc(existingPlayerIds);
-    final color = kVibrantTerritoryColors[(index + 1) % kVibrantTerritoryColors.length];
+    final occupied = occupiedPlayerIds ?? const {};
+    final npc = pickRandomNpc(occupied);
+    if (npc == null) return null;
+
+    final color = territoryColorForSeat(seatIndex);
 
     final isTon = preferredCurrency == '💎' || _random.nextBool();
     double amount;
     double totalBet;
 
     if (isTon) {
-      // 0.2 to 2.5 TON
       final rawAmount = 0.2 + (_random.nextInt(24) * 0.1);
       amount = double.parse(rawAmount.toStringAsFixed(2));
       totalBet = amount * 10.0;
     } else {
-      // 25 to 250 Stars
       amount = (25 + _random.nextInt(225)).toDouble();
       totalBet = amount / 10.0;
     }
 
-    // PLACEHOLDER: simulated NPC bet
     return PlayerBet(
-      playerId: 'npc_${npc.userId}',
+      playerId: npcPlayerId(npc.userId),
       username: npc.displayName,
       firstName: npc.firstName,
       avatar: npc.avatarAssetPath,
@@ -173,4 +198,3 @@ class NpcEngineService {
     );
   }
 }
-

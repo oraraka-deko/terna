@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/territory_game/territory_models.dart';
+import 'package:terna/services/territory_game/deterministic_random.dart';
 import 'package:terna/services/territory_game/npc_engine_service.dart';
 import 'package:terna/services/territory_game/territory_slicing_service.dart';
 import 'package:terna/services/territory_game/territory_physics_service.dart';
@@ -53,8 +54,6 @@ class TerritoryGameViewModel extends ChangeNotifier {
   // Timers & animation tracking
   Timer? _countdownTimer;
   Timer? _flightTicker;
-  final Stopwatch _flightStopwatch = Stopwatch();
-  final Stopwatch _aimStopwatch = Stopwatch();
 
   // Cached territory slices for current bets
   List<WatertightPolygon> _cachedTerritories = [];
@@ -87,7 +86,20 @@ class TerritoryGameViewModel extends ChangeNotifier {
            repository ?? TerritoryGameRepository(inventory: inventory),
        _onInventoryChanged = onInventoryChanged {
     _roundState = _repository.createNewRound();
+    _recomputeTerritories(_roundState.bets);
     _initGame();
+  }
+
+  String get _unifiedSeed =>
+      _roundState.revealedServerSeed ?? _roundState.roundId.toString();
+
+  String get _sliceSeed => '${_unifiedSeed}_slice';
+
+  void _recomputeTerritories(List<PlayerBet> bets) {
+    _cachedTerritories = TerritorySlicingService.computeProportionalTerritories(
+      bets,
+      seed: _sliceSeed,
+    );
   }
 
   Future<void> _initGame() async {
@@ -98,13 +110,9 @@ class TerritoryGameViewModel extends ChangeNotifier {
   void _startNewRound() {
     _countdownTimer?.cancel();
     _flightTicker?.cancel();
-    _flightStopwatch.reset();
-    _aimStopwatch.reset();
 
     _roundState = _repository.createNewRound();
-    _cachedTerritories = TerritorySlicingService.computeProportionalTerritories(
-      _roundState.bets,
-    );
+    _recomputeTerritories(_roundState.bets);
 
     puckX = 230.0;
     puckY = 230.0;
@@ -129,6 +137,15 @@ class TerritoryGameViewModel extends ChangeNotifier {
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_roundState.status != RoundStatus.bettingOpen) {
         timer.cancel();
+        return;
+      }
+
+      // Countdown only ticks once at least two players are in the round.
+      if (_roundState.bets.length < 2) {
+        if (_roundState.timeRemainingMs != 15000) {
+          _roundState = _roundState.copyWith(timeRemainingMs: 15000);
+          notifyListeners();
+        }
         return;
       }
 
@@ -164,11 +181,12 @@ class TerritoryGameViewModel extends ChangeNotifier {
   }
 
   void _spawnNpcBet() {
-    final existingIds = _roundState.bets.map((b) => b.playerId).toSet();
+    final occupiedIds = _roundState.bets.map((b) => b.playerId).toSet();
     final npcBet = NpcEngineService.generateNpcBet(
-      index: _roundState.bets.length,
-      existingPlayerIds: existingIds,
+      seatIndex: _roundState.bets.length,
+      occupiedPlayerIds: occupiedIds,
     );
+    if (npcBet == null) return;
 
     final updatedBets = List<PlayerBet>.from(_roundState.bets)..add(npcBet);
     final addTon = npcBet.currency == '💎' ? npcBet.amount : 0.0;
@@ -179,9 +197,7 @@ class TerritoryGameViewModel extends ChangeNotifier {
       totalPotTon: _roundState.totalPotTon + addTon,
       totalPotStars: _roundState.totalPotStars + addStars,
     );
-    _cachedTerritories = TerritorySlicingService.computeProportionalTerritories(
-      updatedBets,
-    );
+    _recomputeTerritories(updatedBets);
     TerritoryAudioService.playCoin();
     notifyListeners();
   }
@@ -218,9 +234,7 @@ class TerritoryGameViewModel extends ChangeNotifier {
         username: '@You',
         firstName: 'You',
         avatar: '', // uses initials
-        color:
-            kVibrantTerritoryColors[updatedBets.length %
-                kVibrantTerritoryColors.length],
+        color: territoryColorForSeat(updatedBets.length),
         currency: currency,
         amount: amount,
         totalBet: currency == '💎' ? amount * 10.0 : amount / 10.0,
@@ -239,28 +253,26 @@ class TerritoryGameViewModel extends ChangeNotifier {
       totalPotStars: _roundState.totalPotStars + addStars,
     );
 
-    _cachedTerritories = TerritorySlicingService.computeProportionalTerritories(
-      updatedBets,
-    );
+    _recomputeTerritories(updatedBets);
     TerritoryAudioService.playCoin();
     notifyListeners();
     return true;
   }
 
-  /// Executes trajectory calculation, aiming arrow, flight animation and victory resolution
+  /// Executes trajectory calculation, aiming arrow, flight animation and victory resolution.
+  /// Fully deterministic using unified round seeds and fixed 16ms logical delta steps.
   void _resolveRound() {
-    if (_roundState.bets.isEmpty) {
-      _startNewRound();
+    if (_roundState.bets.length < 2) {
       return;
     }
 
-    _cachedTerritories = TerritorySlicingService.computeProportionalTerritories(
-      _roundState.bets,
-    );
+    final unifiedSeed = _unifiedSeed;
+    final winnerPrng = DeterministicRandom('${unifiedSeed}_winner');
+    final physicsPrng = DeterministicRandom('${unifiedSeed}_physics');
 
-    // Pick winner deterministically based on seed and territory win probabilities
-    final rand = math.Random(_roundState.roundId);
-    final pick = rand.nextDouble();
+    _recomputeTerritories(_roundState.bets);
+
+    final pick = winnerPrng.nextDouble();
     double cumulative = 0.0;
     WatertightPolygon winningTerritory = _cachedTerritories.first;
 
@@ -271,13 +283,15 @@ class TerritoryGameViewModel extends ChangeNotifier {
         break;
       }
     }
+    if (pick > cumulative && _cachedTerritories.isNotEmpty) {
+      winningTerritory = _cachedTerritories.last;
+    }
 
     final winningPlayerId = winningTerritory.playerId;
     const flightDurationMs = 12000.0;
 
-    // Simulate Air Hockey flight
     final trajectory = TerritoryPhysicsService.simulateAirHockeyFlight(
-      seed: _roundState.roundId,
+      random: physicsPrng,
       winnerPlayerId: winningPlayerId,
       territories: _cachedTerritories,
       durationMs: flightDurationMs,
@@ -317,19 +331,18 @@ class TerritoryGameViewModel extends ChangeNotifier {
     notifyListeners();
     TerritoryAudioService.playTensionRamp();
 
-    // Start 1.4s Aiming Phase
     isAiming = true;
-    _aimStopwatch.reset();
-    _aimStopwatch.start();
+    double aimElapsedMs = 0.0;
+    double flightElapsedMs = 0.0;
     const aimDurationMs = 1400.0;
+    const logicalStepMs = 16.0;
 
     _flightTicker?.cancel();
     _flightTicker = Timer.periodic(const Duration(milliseconds: 16), (t) {
-      final aimElapsed = _aimStopwatch.elapsedMilliseconds.toDouble();
-
       if (isAiming) {
-        if (aimElapsed < aimDurationMs) {
-          final frac = (aimElapsed / aimDurationMs).clamp(0.0, 1.0);
+        aimElapsedMs += logicalStepMs;
+        if (aimElapsedMs < aimDurationMs) {
+          final frac = (aimElapsedMs / aimDurationMs).clamp(0.0, 1.0);
           final easeOut = 1.0 - math.pow(1.0 - frac, 3);
           const totalAngleSpin = math.pi * 2 * 3;
           currentAimAngle = (totalAngleSpin + trajectory.launchAngle) * easeOut;
@@ -338,17 +351,14 @@ class TerritoryGameViewModel extends ChangeNotifier {
           return;
         } else {
           isAiming = false;
-          _aimStopwatch.stop();
           puckActive = true;
-          _flightStopwatch.reset();
-          _flightStopwatch.start();
+          flightElapsedMs = 0.0;
           TerritoryAudioService.playSlapShot();
         }
       }
 
-      // Physics flight progression
-      final flightElapsed = _flightStopwatch.elapsedMilliseconds.toDouble();
-      final progress = (flightElapsed / flightDurationMs).clamp(0.0, 1.0);
+      flightElapsedMs += logicalStepMs;
+      final progress = (flightElapsedMs / flightDurationMs).clamp(0.0, 1.0);
       final sample = TerritoryPhysicsService.sampleTrajectory(
         trajectory,
         progress,
@@ -361,7 +371,7 @@ class TerritoryGameViewModel extends ChangeNotifier {
       // Play wall hits
       if (trajectory.wallHits.isNotEmpty) {
         while (_nextWallHitIndex < trajectory.wallHits.length &&
-            flightElapsed >= trajectory.wallHits[_nextWallHitIndex].timeMs) {
+            flightElapsedMs >= trajectory.wallHits[_nextWallHitIndex].timeMs) {
           TerritoryAudioService.playPuckWallHit(
             trajectory.wallHits[_nextWallHitIndex].intensity,
           );
@@ -379,9 +389,9 @@ class TerritoryGameViewModel extends ChangeNotifier {
 
       // Post-stop camera zoom
       final stopTimeMs = trajectory.stopTimeMs;
-      if (flightElapsed >= stopTimeMs || sample.isStopped) {
-        _stopTimestampMs ??= flightElapsed;
-        final stopElapsed = flightElapsed - _stopTimestampMs!;
+      if (flightElapsedMs >= stopTimeMs || sample.isStopped) {
+        _stopTimestampMs ??= flightElapsedMs;
+        final stopElapsed = flightElapsedMs - _stopTimestampMs!;
 
         const zoomDuration = 900.0;
         final zoomFrac = (stopElapsed / zoomDuration).clamp(0.0, 1.0);

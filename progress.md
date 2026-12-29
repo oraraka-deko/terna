@@ -1,6 +1,5 @@
 ## what missing at this point
 - I forgot to edit mines , sun or moon , roullete game to they also use single shared user inventory.
-- with new changes to upgrade and giftshop for using user inventory a mistake exist that instead of loading gift catalog for target gifts in upgrade and for gift shop (store part) , they try to load invventory or maybe mistake is happens after changes to giftItem type model and they can't load catalog that coused by mismatch at a field of new giftItem model.
 
 ## some of future plans and steps I want to do 
 - creating json style config for any small to big action in app and in game for logging and persistage to a database for building history  and top winner videocheck style game replay.
@@ -22,3 +21,16 @@
 - creating Raffles and Giveway in two mode free and paid (created by users for users) page .
 - creating full Admin control panel and manager that has access to monitor and create changes from each tiny color to how games served logic parametres , with support of creating tasks , query user and check all informations and history + adjust balances (in case of mistakes in deposit , withdrawal, game logic for refund or related scenario.), send notification to users screen , add rewards , getting logs and databases and review videocheck styles game replays , adjusting store stocks and products or partners wallets amount for reselling items,  in better word (a full CRM management panel)
 - maybe few days resting after all of this done. 
+
+
+
+
+
+
+## updates 
+- gift shop / upgrade catalog loading fixed (`GiftItem.fromCatalogJson` for snake_case `telegram_gifts.json`)
+- territory game: synced provably-fair seeds, 2-player countdown, fixed 16ms physics ticks, replay slice seeds (from tma_client)
+- I fixed mines game too to it use user inventory
+- basic of ball escape game added
+- simple wallet balance viewer in main screen status bar added
+- the problem with upgrade game and gift shop solved and they working correctly.

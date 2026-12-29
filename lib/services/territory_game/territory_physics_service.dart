@@ -1,13 +1,23 @@
 import 'dart:math' as math;
 import 'package:terna/models/territory_game/territory_models.dart';
+import 'package:terna/services/territory_game/deterministic_random.dart';
 import 'package:terna/services/territory_game/territory_slicing_service.dart';
 
+/// Pure 2D Air Hockey Native Physics Engine
+/// Engineered for 100% deterministic trajectory calculations across platforms
 class TerritoryPhysicsService {
+  static const double kEpsilon = 1e-6;
+
+  /// Quantizes double coordinate to 2 decimal places to eliminate IEEE-754 drift
+  static double quantize(double val) => (val * 100.0).round() / 100.0;
+
   static double _hypot(double a, double b) => math.sqrt(a * a + b * b);
 
   /// Pure 2D Air Hockey Native Physics Engine
+  /// Guarantees bit-for-bit identical trajectory output given the same inputs
   static AirHockeyTrajectory simulateAirHockeyFlight({
-    required dynamic seed,
+    dynamic seed,
+    DeterministicRandom? random,
     required String winnerPlayerId,
     required List<WatertightPolygon> territories,
     double W = 460.0,
@@ -15,34 +25,23 @@ class TerritoryPhysicsService {
     double durationMs = 15500.0,
     PhysicsConfig config = const PhysicsConfig(),
   }) {
+    final prng = random ?? DeterministicRandom(seed ?? 42);
+
     final puckRadius = math.max(6.0, math.min(26.0, config.ballRadius));
     const bumperInset = 5.0;
     const cornerR = 38.0;
     final gravity = config.gravity;
 
-    final minX = puckRadius + bumperInset;
-    final maxX = W - puckRadius - bumperInset;
-    final minY = puckRadius + bumperInset;
-    final maxY = H - puckRadius - bumperInset;
-    final cornerLimit = cornerR - puckRadius - bumperInset;
+    final minX = quantize(puckRadius + bumperInset);
+    final maxX = quantize(W - puckRadius - bumperInset);
+    final minY = quantize(puckRadius + bumperInset);
+    final maxY = quantize(H - puckRadius - bumperInset);
+    final cornerLimit = quantize(cornerR - puckRadius - bumperInset);
 
     final restitution = math.max(0.88, math.min(0.995, config.wallElasticityRestitution));
     final subTickRate = math.max(60, math.min(240, config.subTickRate));
     final dt = 1.0 / subTickRate;
     final stopThreshold = math.max(1.5, math.min(10.0, config.minVelocityStopThreshold));
-
-    // Pseudorandom generator based on round seed
-    int numSeed;
-    if (seed is int) {
-      numSeed = seed.abs();
-    } else {
-      numSeed = seed.toString().codeUnits.fold<int>(1, (acc, c) => (acc * 31 + c) & 0xffffff);
-    }
-    double pseudo = ((numSeed * 9301 + 49297) % 233280).toDouble();
-    double rnd() {
-      pseudo = (pseudo * 9301 + 49297) % 233280;
-      return pseudo / 233280.0;
-    }
 
     final targetPoly = territories.firstWhere(
       (t) => t.playerId == winnerPlayerId,
@@ -70,14 +69,20 @@ class TerritoryPhysicsService {
       double dampingFactor,
       double surfaceMu,
     ) {
-      double x = W / 2;
-      double y = H / 2;
+      double x = quantize(W / 2);
+      double y = quantize(H / 2);
       double vx = math.cos(startAngle) * initialSpeed;
       double vy = math.sin(startAngle) * initialSpeed;
 
       final List<PhysicsPoint> points = [];
       final List<WallHitEvent> wallHitEvents = [];
-      points.add(PhysicsPoint(x: x, y: y, vx: vx, vy: vy, timeMs: 0));
+      points.add(PhysicsPoint(
+        x: quantize(x),
+        y: quantize(y),
+        vx: quantize(vx),
+        vy: quantize(vy),
+        timeMs: 0.0,
+      ));
 
       int wallHits = 0;
       double time = 0.0;
@@ -87,12 +92,12 @@ class TerritoryPhysicsService {
       for (int step = 1; step <= maxSteps; step++) {
         time += dt * 1000.0;
 
-        // 1. Continuous air-cushion exponential damping & optional subtle gravity
+        // 1. Air damping & subtle gravity
         final airDamp = math.pow(dampingFactor, dt * 60.0).toDouble();
         vx *= airDamp;
         vy = vy * airDamp + gravity * dt * 30.0;
 
-        // 2. Subtle Coulomb table surface friction
+        // 2. Coulomb surface friction
         final currentSpeed = _hypot(vx, vy);
         if (currentSpeed > 0) {
           final coulombDecel = surfaceMu * dt;
@@ -146,7 +151,7 @@ class TerritoryPhysicsService {
             final dx = x - c.cx;
             final dy = y - c.cy;
             final dist = _hypot(dx, dy);
-            if (dist > cornerLimit && dist > 0.001) {
+            if (dist > cornerLimit && dist > kEpsilon) {
               final nx = dx / dist;
               final ny = dy / dist;
               final over = dist - cornerLimit;
@@ -168,11 +173,11 @@ class TerritoryPhysicsService {
           if (time - lastBounceTime > 60.0) {
             lastBounceTime = time;
             wallHitEvents.add(WallHitEvent(
-              timeMs: time.roundToDouble(),
-              progress: time / durationMs,
-              x: (x * 10).round() / 10.0,
-              y: (y * 10).round() / 10.0,
-              intensity: math.max(0.35, hitIntensity),
+              timeMs: quantize(time),
+              progress: quantize(time / durationMs),
+              x: quantize(x),
+              y: quantize(y),
+              intensity: quantize(math.max(0.35, hitIntensity)),
             ));
           }
         }
@@ -181,13 +186,13 @@ class TerritoryPhysicsService {
         final isStopped = postSpeed <= stopThreshold && step > 80;
 
         points.add(PhysicsPoint(
-          x: (x * 10).round() / 10.0,
-          y: (y * 10).round() / 10.0,
-          vx: vx,
-          vy: vy,
+          x: quantize(x),
+          y: quantize(y),
+          vx: quantize(vx),
+          vy: quantize(vy),
           isWallHit: isHit,
-          wallIntensity: hitIntensity,
-          timeMs: time,
+          wallIntensity: quantize(hitIntensity),
+          timeMs: quantize(time),
           isStopped: isStopped,
         ));
 
@@ -197,11 +202,11 @@ class TerritoryPhysicsService {
             step++;
             time += dt * 1000.0;
             points.add(PhysicsPoint(
-              x: (x * 10).round() / 10.0,
-              y: (y * 10).round() / 10.0,
-              vx: 0,
-              vy: 0,
-              timeMs: time,
+              x: quantize(x),
+              y: quantize(y),
+              vx: 0.0,
+              vy: 0.0,
+              timeMs: quantize(time),
               isStopped: true,
             ));
           }
@@ -230,13 +235,13 @@ class TerritoryPhysicsService {
     double bestStopTime = 0.0;
     bool foundValid = false;
 
-    // Search Pass 1: Targeted candidate generation
+    // Search Pass 1: Targeted candidate generation using seeded PRNG
     const maxAttempts = 600;
     for (int attempt = 0; attempt < maxAttempts; attempt++) {
-      final startAngle = rnd() * math.pi * 2;
-      final initialSpeed = impulseMin + rnd() * impulseSpan;
-      final dampingFactor = 0.993 + rnd() * 0.003;
-      final surfaceMu = 4.0 + rnd() * 3.0;
+      final startAngle = prng.nextDouble() * math.pi * 2;
+      final initialSpeed = impulseMin + prng.nextDouble() * impulseSpan;
+      final dampingFactor = 0.993 + prng.nextDouble() * 0.003;
+      final surfaceMu = 4.0 + prng.nextDouble() * 3.0;
 
       final res = simulateCandidate(startAngle, initialSpeed, dampingFactor, surfaceMu);
       final landedPoly = TerritorySlicingService.findPlayerAtPoint(res.finalX, res.finalY, territories);
@@ -255,11 +260,11 @@ class TerritoryPhysicsService {
       }
     }
 
-    // Search Pass 2: Relax bounds if needed
+    // Search Pass 2: Relax bounds if needed using seeded PRNG
     if (!foundValid) {
       for (int attempt = 0; attempt < 400; attempt++) {
-        final startAngle = rnd() * math.pi * 2;
-        final initialSpeed = impulseMin + rnd() * impulseSpan;
+        final startAngle = prng.nextDouble() * math.pi * 2;
+        final initialSpeed = impulseMin + prng.nextDouble() * impulseSpan;
         const dampingFactor = 0.994;
         const surfaceMu = 5.0;
 
@@ -278,7 +283,7 @@ class TerritoryPhysicsService {
       }
     }
 
-    // Fallback: If still not found, construct direct glide to target innerX, innerY
+    // Deterministic Fallback: Glide toward target innerX, innerY
     if (!foundValid || bestTrajectory.isEmpty) {
       final directAngle = math.atan2(targetPoly.innerY - H / 2, targetPoly.innerX - W / 2);
       final directSpeed = impulseMin * 0.7;
@@ -290,19 +295,27 @@ class TerritoryPhysicsService {
       bestStopTime = res.stopTime;
     }
 
-    final finalPt = bestTrajectory.isNotEmpty ? bestTrajectory.last : PhysicsPoint(x: targetPoly.innerX, y: targetPoly.innerY, vx: 0, vy: 0, timeMs: durationMs);
+    final finalPt = bestTrajectory.isNotEmpty
+        ? bestTrajectory.last
+        : PhysicsPoint(
+            x: quantize(targetPoly.innerX),
+            y: quantize(targetPoly.innerY),
+            vx: 0.0,
+            vy: 0.0,
+            timeMs: quantize(durationMs),
+          );
 
     return AirHockeyTrajectory(
       points: bestTrajectory,
       wallHits: bestWallHits,
-      finalX: finalPt.x,
-      finalY: finalPt.y,
+      finalX: quantize(finalPt.x),
+      finalY: quantize(finalPt.y),
       winnerPlayerId: winnerPlayerId,
-      totalDurationMs: durationMs,
+      totalDurationMs: quantize(durationMs),
       wallHitsCount: bestWallHits.length,
-      launchAngle: bestLaunchAngle,
-      initialSpeed: bestSpeed,
-      stopTimeMs: bestStopTime > 0 ? bestStopTime : durationMs * 0.75,
+      launchAngle: quantize(bestLaunchAngle),
+      initialSpeed: quantize(bestSpeed),
+      stopTimeMs: quantize(bestStopTime > 0 ? bestStopTime : durationMs * 0.75),
     );
   }
 
@@ -325,7 +338,7 @@ class TerritoryPhysicsService {
         vx: p0.vx,
         vy: p0.vy,
         isStopped: false,
-        speed: _hypot(p0.vx, p0.vy),
+        speed: quantize(_hypot(p0.vx, p0.vy)),
       );
     }
 
@@ -362,12 +375,12 @@ class TerritoryPhysicsService {
     final interpVy = (1 - t) * p0.vy + t * p1.vy;
 
     return (
-      x: curX,
-      y: curY,
-      vx: interpVx,
-      vy: interpVy,
+      x: quantize(curX),
+      y: quantize(curY),
+      vx: quantize(interpVx),
+      vy: quantize(interpVy),
       isStopped: p1.isStopped && t > 0.9,
-      speed: _hypot(interpVx, interpVy),
+      speed: quantize(_hypot(interpVx, interpVy)),
     );
   }
 }

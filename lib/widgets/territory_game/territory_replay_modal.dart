@@ -40,10 +40,16 @@ class _TerritoryReplayModalState extends State<TerritoryReplayModal> {
   @override
   void initState() {
     super.initState();
-    _territories = TerritorySlicingService.computeProportionalTerritories(widget.record.players);
+    final unifiedSeed = widget.record.revealedServerSeed.isNotEmpty
+        ? widget.record.revealedServerSeed
+        : widget.record.roundId.toString();
+    _territories = TerritorySlicingService.computeProportionalTerritories(
+      widget.record.players,
+      seed: '${unifiedSeed}_slice',
+    );
     _trajectory = widget.record.trajectory ??
         TerritoryPhysicsService.simulateAirHockeyFlight(
-          seed: widget.record.roundId,
+          seed: '${unifiedSeed}_physics',
           winnerPlayerId: widget.record.winner.playerId,
           territories: _territories,
           durationMs: 8000.0,

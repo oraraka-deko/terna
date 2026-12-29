@@ -23,8 +23,14 @@ class UpgradeGiftsRepository {
       final jsonStr = await rootBundle.loadString('assets/telegram/gifts/telegram_gifts.json');
       final dynamic decoded = jsonDecode(jsonStr);
       if (decoded is List) {
+        var index = 0;
         _cachedCatalog = decoded
-            .map((item) => GiftItem.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => GiftItem.fromCatalogJson(
+                item as Map<String, dynamic>,
+                index: index++,
+              ),
+            )
             .where((g) => g.giftId.isNotEmpty)
             .toList();
       }

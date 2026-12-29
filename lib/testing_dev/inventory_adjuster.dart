@@ -105,12 +105,7 @@ class InventoryTestScreen extends ConsumerWidget {
           const Text('Play Games', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
 
-          _gameButton(context, 'Play Upgrade', const UpgradeGameScreen()),
-          const SizedBox(height: 8),
-          _gameButton(context, 'Play Tower', const TowerGameScreen()),
-          const SizedBox(height: 8),
-          _gameButton(context, 'Play Plinko', const PlinkoGameScreen()),
-
+        
           const SizedBox(height: 24),
           OutlinedButton(
             onPressed: () => notifier.setInventory(const UserInventory()),

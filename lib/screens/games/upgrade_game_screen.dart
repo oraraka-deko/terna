@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:terna/models/assets_type.dart';
-import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/providers/inventory/user_inventory.dart';
 import '../../features/upgrade_game/view_models/upgrade_game_view_model.dart';
-import '../../models/upgrade_game/upgrade_game_models.dart';
-import '../../services/haptic.dart';
 import '../../services/upgrade_game/upgrade_gifts_repository.dart';
 import '../../widgets/upgrade_game/asset_selector_modal.dart';
 import '../../widgets/upgrade_game/bet_summary_card.dart';
@@ -19,6 +16,7 @@ import '../../widgets/upgrade_game/upgrade_wheel_widget.dart';
 /// Adapts responsively across mobile, web, and desktop windows.
 class UpgradeGameScreen extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
+
   const UpgradeGameScreen({super.key, this.onBack});
 
   @override
@@ -28,37 +26,15 @@ class UpgradeGameScreen extends ConsumerStatefulWidget {
 class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
     with SingleTickerProviderStateMixin {
   UpgradeGameViewModel? _viewModel;
+  bool _viewModelInitialized = false;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initViewModel());
-  }
-
-  void _initViewModel() {
-    final inventoryAsync = ref.read(userInventoryProvider);
-    final inventory = inventoryAsync.value ?? const UserInventory();
-
-    _viewModel = UpgradeGameViewModel(
-      repository: UpgradeGiftsRepository(),
-      vsync: this,
-      inventory: inventory,
-      onInventoryChanged: (updated) {
-        ref.read(userInventoryProvider.notifier).setInventory(updated);
-      },
-    );
-    _viewModel!.initialize();
-    setState(() {});
-  }
   @override
   void dispose() {
     _viewModel?.dispose();
     super.dispose();
   }
 
-
   void _handleBack() {
-    // HapticFeedbackService.tap();
     if (widget.onBack != null) {
       widget.onBack!();
     } else if (Navigator.of(context).canPop()) {
@@ -66,22 +42,57 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
     }
   }
 
+  void _ensureViewModel() {
+    if (_viewModelInitialized) return;
+
+    final inv = ref.read(userInventoryProvider).requireValue;
+    _viewModel = UpgradeGameViewModel(
+      repository: UpgradeGiftsRepository(),
+      vsync: this,
+      inventory: inv,
+      onInventoryChanged: (updated) {
+        ref.read(userInventoryProvider.notifier).setInventory(updated);
+      },
+    );
+    _viewModel!.initialize();
+    _viewModelInitialized = true;
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Also watch so the header updates if inventory changes from elsewhere
-    final inventoryAsync = ref.watch(userInventoryProvider);
+    final inventoryState = ref.watch(userInventoryProvider);
 
-    if (_viewModel! == null || inventoryAsync.isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+    if (inventoryState.hasError) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF090B11),
+        body: Center(
+          child: Text(
+            'Unable to load inventory: ${inventoryState.error}',
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ),
       );
     }
+
+    if (!inventoryState.hasValue) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF090B11),
+        body: Center(
+          child: CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFA3E635)),
+          ),
+        ),
+      );
+    }
+
+    _ensureViewModel();
+    final viewModel = _viewModel!;
+
     return Scaffold(
       backgroundColor: const Color(0xFF090B11),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Responsive width constraint: max 440px centered
             final availableWidth = constraints.maxWidth;
             final contentWidth = availableWidth > 440.0 ? 440.0 : availableWidth;
             final wheelDiameter = contentWidth < 340 ? (contentWidth - 40) : 280.0;
@@ -90,9 +101,9 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
               child: SizedBox(
                 width: contentWidth,
                 child: ListenableBuilder(
-                  listenable: _viewModel!,
+                  listenable: viewModel,
                   builder: (context, _) {
-                    if (_viewModel!.isLoading) {
+                    if (viewModel.isLoading) {
                       return const Center(
                         child: CircularProgressIndicator(
                           valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFA3E635)),
@@ -106,47 +117,43 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // 1. Top Header Bar (Back button + Currency balance pill)
-                          _buildTopHeader(),
+                          _buildTopHeader(viewModel),
 
                           const SizedBox(height: 10),
 
-                          // 2. Interactive Wheel Area
                           UpgradeWheelWidget(
-                            viewModel: _viewModel!,
+                            viewModel: viewModel,
                             size: wheelDiameter,
                             onOpenTargetPicker: () {
-                              TargetGiftPickerModal.show(context, _viewModel!);
+                              TargetGiftPickerModal.show(context, viewModel);
                             },
                           ),
 
                           const SizedBox(height: 14),
 
-                          // 3. Symmetric Cards Grid (YOUR BET & TARGET GIFT)
                           Row(
                             children: [
                               Expanded(
                                 child: BetSummaryCard(
-                                  viewModel: _viewModel!,
+                                  viewModel: viewModel,
                                   onTap: () {
-                                    AssetSelectorModal.show(context, _viewModel!);
+                                    AssetSelectorModal.show(context, viewModel);
                                   },
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: TargetGiftCard(
-                                  viewModel: _viewModel!,
+                                  viewModel: viewModel,
                                   onTap: () {
-                                    TargetGiftPickerModal.show(context, _viewModel!);
+                                    TargetGiftPickerModal.show(context, viewModel);
                                   },
                                 ),
                               ),
                             ],
                           ),
 
-                          // 4. Target Multiplier Constraint Warning
-                          if (!_viewModel!.isValidTarget && _viewModel!.totalBetValue > 0)
+                          if (!viewModel.isValidTarget && viewModel.totalBetValue > 0)
                             Padding(
                               padding: const EdgeInsets.only(top: 8.0),
                               child: Container(
@@ -159,7 +166,7 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
                                   ),
                                 ),
                                 child: Text(
-                                  'Target must be at least ${_viewModel!.minMultiplier}x your bet value (currently ${_viewModel!.targetRatio}x). Choose a higher target or reduce bet.',
+                                  'Target must be at least ${viewModel.minMultiplier}x your bet value (currently ${viewModel.targetRatio}x). Choose a higher target or reduce bet.',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     color: Color(0xFFFCD34D),
@@ -172,12 +179,10 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
 
                           const SizedBox(height: 12),
 
-                          // 5. Action Row: Spin button & Demo button
-                          UpgradeActionButtons(viewModel: _viewModel!),
+                          UpgradeActionButtons(viewModel: viewModel),
 
-                          // 6. Outcome Reveal Banner
-                          if (_viewModel!.lastResult != null)
-                            SpinOutcomeBanner(result: _viewModel!.lastResult!),
+                          if (viewModel.lastResult != null)
+                            SpinOutcomeBanner(result: viewModel.lastResult!),
 
                           const SizedBox(height: 24),
                         ],
@@ -193,20 +198,19 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
     );
   }
 
-  Widget _buildTopHeader() {
-    final isTon = _viewModel!.currency == Currency.gram;
+  Widget _buildTopHeader(UpgradeGameViewModel viewModel) {
+    final isTon = viewModel.currency == Currency.gram;
     final currentBal = isTon
-        ? _viewModel!.inventory.gramBalance.toStringAsFixed(2)
-        : _viewModel!.inventory.starsBalance.toString();
+        ? viewModel.inventory.gramBalance.toStringAsFixed(2)
+        : viewModel.inventory.starsBalance.toString();
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Left: Back button
         Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: _viewModel!.isSpinning ? null : _handleBack,
+            onTap: viewModel.isSpinning ? null : _handleBack,
             borderRadius: BorderRadius.circular(12),
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -227,16 +231,13 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
             ),
           ),
         ),
-
-        // Right: Currency Balance Pill (Tap to toggle currency)
         Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: _viewModel!.isSpinning
+            onTap: viewModel.isSpinning
                 ? null
                 : () {
-                    // HapticFeedbackService.tap();
-                    _viewModel!.setCurrency(
+                    viewModel.setCurrency(
                       isTon ? Currency.stars : Currency.gram,
                     );
                   },
@@ -272,4 +273,3 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
     );
   }
 }
-

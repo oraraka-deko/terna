@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:terna/models/territory_game/territory_models.dart';
+import 'package:terna/services/territory_game/deterministic_random.dart';
 
 /// Vibrant high-contrast flat color palette matching area_game
 const List<Color> kVibrantTerritoryColors = [
@@ -15,9 +16,28 @@ const List<Color> kVibrantTerritoryColors = [
   Color(0xFFFB923C), // Warm Sunset Orange
 ];
 
+/// One distinct arena color per seat index (0 = first player in the round).
+Color territoryColorForSeat(int seatIndex) =>
+    kVibrantTerritoryColors[seatIndex % kVibrantTerritoryColors.length];
+
 /// Proportional Voronoi / Power Diagram & Slicing Engine
+/// Engineered for 100% deterministic cross-platform execution
 class TerritorySlicingService {
-  /// Ray-casting algorithm for point-in-polygon containment
+  /// Fixed tolerance epsilon replacing ad-hoc floating-point deltas
+  static const double kEpsilon = 1e-6;
+
+  /// Quantizes double coordinate to 2 decimal places to eliminate IEEE-754 drift
+  static double quantize(double val) => (val * 100.0).round() / 100.0;
+
+  /// Quantizes TerritoryPoint to fixed-precision 2 decimal places
+  static TerritoryPoint quantizePoint(double x, double y) => TerritoryPoint(
+        (x * 100.0).round() / 100.0,
+        (y * 100.0).round() / 100.0,
+      );
+
+  static double _hypot(double a, double b) => math.sqrt(a * a + b * b);
+
+  /// Ray-casting algorithm for point-in-polygon containment with fixed epsilon tolerance
   static bool isPointInPolygon(double x, double y, List<TerritoryPoint> points) {
     if (points.length < 3) return false;
     bool inside = false;
@@ -27,14 +47,14 @@ class TerritorySlicingService {
       final xj = points[j].x;
       final yj = points[j].y;
 
+      final dy = yj - yi;
+      final denom = dy.abs() < kEpsilon ? (dy < 0 ? -kEpsilon : kEpsilon) : dy;
       final intersect = (yi > y != yj > y) &&
-          (x < ((xj - xi) * (y - yi)) / (yj - yi + 0.0000001) + xi);
+          (x < ((xj - xi) * (y - yi)) / denom + xi);
       if (intersect) inside = !inside;
     }
     return inside;
   }
-
-  static double _hypot(double a, double b) => math.sqrt(a * a + b * b);
 
   /// Distance from point (px, py) to line segment (a, b)
   static double distToSegment(
@@ -46,7 +66,7 @@ class TerritorySlicingService {
     final dx = b.x - a.x;
     final dy = b.y - a.y;
     final l2 = dx * dx + dy * dy;
-    if (l2 == 0) return _hypot(px - a.x, py - a.y);
+    if (l2 < kEpsilon) return _hypot(px - a.x, py - a.y);
     double t = ((px - a.x) * dx + (py - a.y) * dy) / l2;
     t = math.max(0.0, math.min(1.0, t));
     return _hypot(px - (a.x + t * dx), py - (a.y + t * dy));
@@ -67,12 +87,12 @@ class TerritorySlicingService {
     return minDist;
   }
 
-  /// Computes polygon centroid using shoelace formula
+  /// Computes polygon centroid using shoelace formula with fixed quantization
   static TerritoryPoint computeCentroid(List<TerritoryPoint> points) {
     if (points.isEmpty) return const TerritoryPoint(0, 0);
     if (points.length == 1) return points[0];
     if (points.length == 2) {
-      return TerritoryPoint(
+      return quantizePoint(
         (points[0].x + points[1].x) / 2,
         (points[0].y + points[1].y) / 2,
       );
@@ -92,18 +112,19 @@ class TerritorySlicingService {
     }
 
     signedArea *= 0.5;
-    if (signedArea.abs() < 0.0001) {
+    if (signedArea.abs() < kEpsilon) {
       final avgX = points.fold<double>(0, (acc, p) => acc + p.x) / points.length;
       final avgY = points.fold<double>(0, (acc, p) => acc + p.y) / points.length;
-      return TerritoryPoint(avgX, avgY);
+      return quantizePoint(avgX, avgY);
     }
 
     cx = cx / (6 * signedArea);
     cy = cy / (6 * signedArea);
-    return TerritoryPoint(cx, cy);
+    return quantizePoint(cx, cy);
   }
 
   /// Finds Pole of Inaccessibility (deepest point inside polygon with largest clearance to edges)
+  /// Standardized with fixed 8x8 grid and deterministic tie-breaking
   static ({double x, double y, double maxRadius}) computePoleOfInaccessibility(
     List<TerritoryPoint> points,
     double minX,
@@ -117,32 +138,39 @@ class TerritorySlicingService {
         ? distToPolyEdges(centroid.x, centroid.y, points)
         : 0.0;
 
-    const steps = 7;
+    const steps = 8;
     final stepX = (maxX - minX) / (steps + 1);
     final stepY = (maxY - minY) / (steps + 1);
 
     for (int ix = 1; ix <= steps; ix++) {
       for (int iy = 1; iy <= steps; iy++) {
-        final px = minX + ix * stepX;
-        final py = minY + iy * stepY;
+        final px = quantize(minX + ix * stepX);
+        final py = quantize(minY + iy * stepY);
         if (isPointInPolygon(px, py, points)) {
           final d = distToPolyEdges(px, py, points);
-          if (d > bestDist) {
+          if (d > bestDist + kEpsilon) {
             bestDist = d;
             bestPoint = TerritoryPoint(px, py);
+          } else if ((d - bestDist).abs() <= kEpsilon) {
+            // Deterministic tie-breaking: prefer lower y, then lower x
+            if (py < bestPoint.y || (py == bestPoint.y && px < bestPoint.x)) {
+              bestDist = d;
+              bestPoint = TerritoryPoint(px, py);
+            }
           }
         }
       }
     }
 
     return (
-      x: bestPoint.x.roundToDouble(),
-      y: bestPoint.y.roundToDouble(),
-      maxRadius: math.max(16.0, bestDist.roundToDouble()),
+      x: quantize(bestPoint.x),
+      y: quantize(bestPoint.y),
+      maxRadius: quantize(math.max(16.0, bestDist)),
     );
   }
 
   /// Sutherland-Hodgman convex polygon clipping against half-plane A*x + B*y + C <= 0
+  /// Fixed tolerance 1e-6 and vertex quantization
   static List<TerritoryPoint> clipPolygonHalfPlane(
     List<TerritoryPoint> poly,
     double A,
@@ -160,20 +188,22 @@ class TerritorySlicingService {
       final dCur = A * cur.x + B * cur.y + C;
       final dPrev = A * prev.x + B * prev.y + C;
 
-      if (dCur <= 0) {
-        if (dPrev > 0) {
-          final t = -dPrev / (dCur - dPrev);
-          out.add(TerritoryPoint(
-            ((prev.x + t * (cur.x - prev.x)) * 10).round() / 10.0,
-            ((prev.y + t * (cur.y - prev.y)) * 10).round() / 10.0,
+      if (dCur <= kEpsilon) {
+        if (dPrev > kEpsilon) {
+          final denom = dCur - dPrev;
+          final t = denom.abs() < kEpsilon ? 0.0 : -dPrev / denom;
+          out.add(quantizePoint(
+            prev.x + t * (cur.x - prev.x),
+            prev.y + t * (cur.y - prev.y),
           ));
         }
-        out.add(cur);
-      } else if (dPrev <= 0) {
-        final t = -dPrev / (dCur - dPrev);
-        out.add(TerritoryPoint(
-          ((prev.x + t * (cur.x - prev.x)) * 10).round() / 10.0,
-          ((prev.y + t * (cur.y - prev.y)) * 10).round() / 10.0,
+        out.add(quantizePoint(cur.x, cur.y));
+      } else if (dPrev <= kEpsilon) {
+        final denom = dCur - dPrev;
+        final t = denom.abs() < kEpsilon ? 0.0 : -dPrev / denom;
+        out.add(quantizePoint(
+          prev.x + t * (cur.x - prev.x),
+          prev.y + t * (cur.y - prev.y),
         ));
       }
     }
@@ -188,7 +218,7 @@ class TerritorySlicingService {
       final j = (i + 1) % pts.length;
       a += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
     }
-    return a.abs() * 0.5;
+    return quantize(a.abs() * 0.5);
   }
 
   /// Finds which player territory contains the given point
@@ -206,12 +236,16 @@ class TerritorySlicingService {
   }
 
   /// Main algorithm: Proportional Voronoi / Column Slicing Engine
+  /// Guarantees 100% deterministic layout given the same input bets and seed
   static List<WatertightPolygon> computeProportionalTerritories(
-    List<PlayerBet> bets, [
+    List<PlayerBet> bets, {
+    dynamic seed,
+    DeterministicRandom? random,
     double W = 460.0,
     double H = 460.0,
-  ]) {
-    final totalArea = W * H;
+  }) {
+    final prng = random ?? DeterministicRandom(seed ?? 42);
+    final totalArea = quantize(W * H);
 
     // 0 Players: Neutral empty arena table
     if (bets.isEmpty) {
@@ -225,52 +259,61 @@ class TerritorySlicingService {
           totalBet: 0.0,
           x: 0,
           y: 0,
-          w: W,
-          h: H,
+          w: quantize(W),
+          h: quantize(H),
           points: [
             const TerritoryPoint(0, 0),
-            TerritoryPoint(W, 0),
-            TerritoryPoint(W, H),
-            TerritoryPoint(0, H),
+            TerritoryPoint(quantize(W), 0),
+            TerritoryPoint(quantize(W), quantize(H)),
+            TerritoryPoint(0, quantize(H)),
           ],
-          innerX: W / 2,
-          innerY: H / 2,
-          maxRadius: 100,
+          innerX: quantize(W / 2),
+          innerY: quantize(H / 2),
+          maxRadius: 100.0,
         ),
       ];
     }
 
+    // Deterministic Player Ordering:
+    // 1. totalBet descending
+    // 2. Fallback to playerId string comparison
+    final sortedBets = List<PlayerBet>.from(bets)..sort((a, b) {
+      final cmp = b.totalBet.compareTo(a.totalBet);
+      if (cmp != 0) return cmp;
+      return a.playerId.compareTo(b.playerId);
+    });
+
     // 1 Player: Takes the entire table
-    if (bets.length == 1) {
-      final bet = bets[0];
+    if (sortedBets.length == 1) {
+      final bet = sortedBets[0];
       return [
         WatertightPolygon(
           playerId: bet.playerId,
           username: bet.username,
           firstName: bet.firstName,
           avatar: bet.avatar,
-          color: kVibrantTerritoryColors[0],
+          color: bet.color.toARGB32() != 0 ? bet.color : kVibrantTerritoryColors[0],
           winProbability: 1.0,
           totalBet: bet.totalBet,
           x: 0,
           y: 0,
-          w: W,
-          h: H,
+          w: quantize(W),
+          h: quantize(H),
           points: [
             const TerritoryPoint(0, 0),
-            TerritoryPoint(W, 0),
-            TerritoryPoint(W, H),
-            TerritoryPoint(0, H),
+            TerritoryPoint(quantize(W), 0),
+            TerritoryPoint(quantize(W), quantize(H)),
+            TerritoryPoint(0, quantize(H)),
           ],
-          innerX: W / 2,
-          innerY: H / 2,
-          maxRadius: 120,
+          innerX: quantize(W / 2),
+          innerY: quantize(H / 2),
+          maxRadius: 120.0,
         ),
       ];
     }
 
     // Normalize weights & probabilities
-    final totalWeight = bets.fold<double>(
+    final totalWeight = sortedBets.fold<double>(
       0.0,
       (sum, b) => sum + (b.totalBet > 0 ? b.totalBet : (b.winProbability > 0 ? b.winProbability * 100 : 1.0)),
     );
@@ -281,13 +324,14 @@ class TerritorySlicingService {
       double fraction,
     })>[];
 
-    for (int i = 0; i < bets.length; i++) {
-      final b = bets[i];
+    for (int i = 0; i < sortedBets.length; i++) {
+      final b = sortedBets[i];
       final weight = b.totalBet > 0 ? b.totalBet : (b.winProbability > 0 ? b.winProbability * 100 : 1.0);
       final rawFrac = math.max(0.02, weight / (totalWeight > 0 ? totalWeight : 1.0));
+      final color = b.color.toARGB32() != 0 ? b.color : kVibrantTerritoryColors[i % kVibrantTerritoryColors.length];
       normalizedBets.add((
         bet: b,
-        color: kVibrantTerritoryColors[i % kVibrantTerritoryColors.length],
+        color: color,
         fraction: rawFrac,
       ));
     }
@@ -296,7 +340,7 @@ class TerritorySlicingService {
     final scaledBets = normalizedBets.map((item) => (
       bet: item.bet,
       color: item.color,
-      fraction: item.fraction / fracSum,
+      fraction: quantize(item.fraction / fracSum),
     )).toList();
 
     // 2 PLAYERS: Straight slightly-angled split
@@ -304,23 +348,23 @@ class TerritorySlicingService {
       final p1 = scaledBets[0];
       final p2 = scaledBets[1];
 
-      final meanX = p1.fraction * W;
-      final maxSlant = math.min(22.0, math.min(meanX, W - meanX) * 0.3);
-      final xTop = ((meanX - maxSlant) * 10).round() / 10.0;
-      final xBot = ((meanX + maxSlant) * 10).round() / 10.0;
+      final meanX = quantize(p1.fraction * W);
+      final maxSlant = quantize(math.min(22.0, math.min(meanX, W - meanX) * 0.3));
+      final xTop = quantize(meanX - maxSlant);
+      final xBot = quantize(meanX + maxSlant);
 
       final poly1Points = [
         const TerritoryPoint(0, 0),
         TerritoryPoint(xTop, 0),
-        TerritoryPoint(xBot, H),
-        TerritoryPoint(0, H),
+        TerritoryPoint(xBot, quantize(H)),
+        TerritoryPoint(0, quantize(H)),
       ];
 
       final poly2Points = [
         TerritoryPoint(xTop, 0),
-        TerritoryPoint(W, 0),
-        TerritoryPoint(W, H),
-        TerritoryPoint(xBot, H),
+        TerritoryPoint(quantize(W), 0),
+        TerritoryPoint(quantize(W), quantize(H)),
+        TerritoryPoint(xBot, quantize(H)),
       ];
 
       final pole1 = computePoleOfInaccessibility(poly1Points, 0, 0, math.max(xTop, xBot), H);
@@ -337,8 +381,8 @@ class TerritorySlicingService {
           totalBet: p1.bet.totalBet,
           x: 0,
           y: 0,
-          w: math.max(xTop, xBot),
-          h: H,
+          w: quantize(math.max(xTop, xBot)),
+          h: quantize(H),
           points: poly1Points,
           innerX: pole1.x,
           innerY: pole1.y,
@@ -352,10 +396,10 @@ class TerritorySlicingService {
           color: p2.color,
           winProbability: p2.fraction,
           totalBet: p2.bet.totalBet,
-          x: math.min(xTop, xBot),
+          x: quantize(math.min(xTop, xBot)),
           y: 0,
-          w: W - math.min(xTop, xBot),
-          h: H,
+          w: quantize(W - math.min(xTop, xBot)),
+          h: quantize(H),
           points: poly2Points,
           innerX: pole2.x,
           innerY: pole2.y,
@@ -364,122 +408,24 @@ class TerritorySlicingService {
       ];
     }
 
-    // 3 PLAYERS: 3 Parallel Vertical Columns
-    if (scaledBets.length == 3) {
-      final p1 = scaledBets[0];
-      final p2 = scaledBets[1];
-      final p3 = scaledBets[2];
-
-      final meanX1 = p1.fraction * W;
-      final meanX2 = (p1.fraction + p2.fraction) * W;
-
-      final slant1 = math.min(15.0, math.min(meanX1, meanX2 - meanX1) * 0.22);
-      final slant2 = math.min(15.0, math.min(meanX2 - meanX1, W - meanX2) * 0.22);
-
-      final x1Top = ((meanX1 - slant1) * 10).round() / 10.0;
-      final x1Bot = ((meanX1 + slant1) * 10).round() / 10.0;
-      final x2Top = ((meanX2 + slant2) * 10).round() / 10.0;
-      final x2Bot = ((meanX2 - slant2) * 10).round() / 10.0;
-
-      final poly1Points = [
-        const TerritoryPoint(0, 0),
-        TerritoryPoint(x1Top, 0),
-        TerritoryPoint(x1Bot, H),
-        TerritoryPoint(0, H),
-      ];
-
-      final poly2Points = [
-        TerritoryPoint(x1Top, 0),
-        TerritoryPoint(x2Top, 0),
-        TerritoryPoint(x2Bot, H),
-        TerritoryPoint(x1Bot, H),
-      ];
-
-      final poly3Points = [
-        TerritoryPoint(x2Top, 0),
-        TerritoryPoint(W, 0),
-        TerritoryPoint(W, H),
-        TerritoryPoint(x2Bot, H),
-      ];
-
-      final pole1 = computePoleOfInaccessibility(poly1Points, 0, 0, math.max(x1Top, x1Bot), H);
-      final pole2 = computePoleOfInaccessibility(poly2Points, math.min(x1Top, x1Bot), 0, math.max(x2Top, x2Bot), H);
-      final pole3 = computePoleOfInaccessibility(poly3Points, math.min(x2Top, x2Bot), 0, W, H);
-
-      return [
-        WatertightPolygon(
-          playerId: p1.bet.playerId,
-          username: p1.bet.username,
-          firstName: p1.bet.firstName,
-          avatar: p1.bet.avatar,
-          color: p1.color,
-          winProbability: p1.fraction,
-          totalBet: p1.bet.totalBet,
-          x: 0,
-          y: 0,
-          w: math.max(x1Top, x1Bot),
-          h: H,
-          points: poly1Points,
-          innerX: pole1.x,
-          innerY: pole1.y,
-          maxRadius: pole1.maxRadius,
-        ),
-        WatertightPolygon(
-          playerId: p2.bet.playerId,
-          username: p2.bet.username,
-          firstName: p2.bet.firstName,
-          avatar: p2.bet.avatar,
-          color: p2.color,
-          winProbability: p2.fraction,
-          totalBet: p2.bet.totalBet,
-          x: math.min(x1Top, x1Bot),
-          y: 0,
-          w: math.max(x2Top, x2Bot) - math.min(x1Top, x1Bot),
-          h: H,
-          points: poly2Points,
-          innerX: pole2.x,
-          innerY: pole2.y,
-          maxRadius: pole2.maxRadius,
-        ),
-        WatertightPolygon(
-          playerId: p3.bet.playerId,
-          username: p3.bet.username,
-          firstName: p3.bet.firstName,
-          avatar: p3.bet.avatar,
-          color: p3.color,
-          winProbability: p3.fraction,
-          totalBet: p3.bet.totalBet,
-          x: math.min(x2Top, x2Bot),
-          y: 0,
-          w: W - math.min(x2Top, x2Bot),
-          h: H,
-          points: poly3Points,
-          innerX: pole3.x,
-          innerY: pole3.y,
-          maxRadius: pole3.maxRadius,
-        ),
-      ];
-    }
-
-    // 4+ PLAYERS: 2D Power Diagram Tessellation
+    // 3+ PLAYERS: 2D Power Diagram Tessellation
+    // Deterministic placement using PRNG
     final n = scaledBets.length;
     final List<({double x, double y, double w})> sites = [];
 
-    if (n == 4) {
-      sites.addAll([
-        (x: 0.28 * W, y: 0.28 * H, w: 0.0),
-        (x: 0.72 * W, y: 0.28 * H, w: 0.0),
-        (x: 0.28 * W, y: 0.72 * H, w: 0.0),
-        (x: 0.72 * W, y: 0.72 * H, w: 0.0),
-      ]);
-    } else if (n == 5) {
-      sites.addAll([
-        (x: 0.32 * W, y: 0.28 * H, w: 0.0),
-        (x: 0.68 * W, y: 0.28 * H, w: 0.0),
-        (x: 0.20 * W, y: 0.72 * H, w: 0.0),
-        (x: 0.50 * W, y: 0.72 * H, w: 0.0),
-        (x: 0.80 * W, y: 0.72 * H, w: 0.0),
-      ]);
+    if (n == 3) {
+      // 3 PLAYERS: Y-split trisection (\_|_/ over /--\)
+      // Site 0: Top-Left, Site 1: Top-Right, Site 2: Bottom
+      final jitterX0 = prng.nextDoubleRange(-2.0, 2.0);
+      final jitterY0 = prng.nextDoubleRange(-2.0, 2.0);
+      final jitterX1 = prng.nextDoubleRange(-2.0, 2.0);
+      final jitterY1 = prng.nextDoubleRange(-2.0, 2.0);
+      final jitterX2 = prng.nextDoubleRange(-2.0, 2.0);
+      final jitterY2 = prng.nextDoubleRange(-2.0, 2.0);
+
+      sites.add((x: quantize(0.28 * W + jitterX0), y: quantize(0.30 * H + jitterY0), w: 0.0));
+      sites.add((x: quantize(0.72 * W + jitterX1), y: quantize(0.30 * H + jitterY1), w: 0.0));
+      sites.add((x: quantize(0.50 * W + jitterX2), y: quantize(0.72 * H + jitterY2), w: 0.0));
     } else {
       final cols = math.sqrt(n).ceil();
       final rows = (n / cols).ceil();
@@ -487,13 +433,18 @@ class TerritorySlicingService {
         final r = i ~/ cols;
         final c = i % cols;
         final countInRow = r == rows - 1 ? (n - r * cols) : cols;
-        final sx = ((c + 0.5) / countInRow) * W;
-        final sy = ((r + 0.5) / rows) * H;
+        final baseX = ((c + 0.5) / countInRow) * W;
+        final baseY = ((r + 0.5) / rows) * H;
+        // Deterministic fixed-point jitter from PRNG
+        final jitterX = prng.nextDoubleRange(-4.0, 4.0);
+        final jitterY = prng.nextDoubleRange(-4.0, 4.0);
+        final sx = quantize((baseX + jitterX).clamp(W * 0.15, W * 0.85));
+        final sy = quantize((baseY + jitterY).clamp(H * 0.15, H * 0.85));
         sites.add((x: sx, y: sy, w: 0.0));
       }
     }
 
-    final targetAreas = scaledBets.map((b) => b.fraction * totalArea).toList();
+    final targetAreas = scaledBets.map((b) => quantize(b.fraction * totalArea)).toList();
     List<List<TerritoryPoint>> cellPolygons = [];
     const iterations = 8;
 
@@ -503,18 +454,18 @@ class TerritorySlicingService {
         final si = sites[i];
         List<TerritoryPoint> poly = [
           const TerritoryPoint(0, 0),
-          TerritoryPoint(W, 0),
-          TerritoryPoint(W, H),
-          TerritoryPoint(0, H),
+          TerritoryPoint(quantize(W), 0),
+          TerritoryPoint(quantize(W), quantize(H)),
+          TerritoryPoint(0, quantize(H)),
         ];
 
         for (int j = 0; j < sites.length; j++) {
           if (i == j) continue;
           final sj = sites[j];
-          final A = 2 * (sj.x - si.x);
-          final B = 2 * (sj.y - si.y);
-          final C = (si.x * si.x + si.y * si.y - si.w) -
-              (sj.x * sj.x + sj.y * sj.y - sj.w);
+          final A = quantize(2 * (sj.x - si.x));
+          final B = quantize(2 * (sj.y - si.y));
+          final C = quantize((si.x * si.x + si.y * si.y - si.w) -
+              (sj.x * sj.x + sj.y * sj.y - sj.w));
           poly = clipPolygonHalfPlane(poly, A, B, C);
           if (poly.length < 3) break;
         }
@@ -526,14 +477,14 @@ class TerritorySlicingService {
         final p = cellPolygons[i];
         final area = computePolygonArea(p);
         final diff = targetAreas[i] - area;
-        final newW = sites[i].w + diff * 0.45;
+        final newW = quantize(sites[i].w + diff * 0.45);
         double newX = sites[i].x;
         double newY = sites[i].y;
 
         if (p.length >= 3) {
           final c = computeCentroid(p);
-          newX += (c.x - sites[i].x) * 0.18;
-          newY += (c.y - sites[i].y) * 0.18;
+          newX = quantize(newX + (c.x - sites[i].x) * 0.18);
+          newY = quantize(newY + (c.y - sites[i].y) * 0.18);
         }
         sites[i] = (x: newX, y: newY, w: newW);
       }
@@ -546,9 +497,9 @@ class TerritorySlicingService {
           ? cellPolygons[i]
           : [
               const TerritoryPoint(0, 0),
-              TerritoryPoint(W, 0),
-              TerritoryPoint(W, H),
-              TerritoryPoint(0, H),
+              TerritoryPoint(quantize(W), 0),
+              TerritoryPoint(quantize(W), quantize(H)),
+              TerritoryPoint(0, quantize(H)),
             ];
 
       double minX = W;
@@ -572,10 +523,10 @@ class TerritorySlicingService {
         color: item.color,
         winProbability: item.fraction,
         totalBet: item.bet.totalBet,
-        x: minX,
-        y: minY,
-        w: maxX - minX,
-        h: maxY - minY,
+        x: quantize(minX),
+        y: quantize(minY),
+        w: quantize(maxX - minX),
+        h: quantize(maxY - minY),
         points: poly,
         innerX: pole.x,
         innerY: pole.y,

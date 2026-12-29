@@ -1,9 +1,8 @@
 import 'dart:convert';
-import 'dart:math' as math;
-
 import 'package:crypto/crypto.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/territory_game/territory_models.dart';
+import 'package:terna/services/territory_game/deterministic_random.dart';
 import 'package:terna/services/territory_game/npc_engine_service.dart';
 import 'package:terna/services/territory_game/territory_slicing_service.dart';
 import 'package:terna/services/territory_game/territory_physics_service.dart';
@@ -54,11 +53,13 @@ class TerritoryGameRepository {
       ),
     ];
 
+    const demoSeed = 10841;
     final territories = TerritorySlicingService.computeProportionalTerritories(
       demoPlayers,
+      seed: demoSeed,
     );
     final traj = TerritoryPhysicsService.simulateAirHockeyFlight(
-      seed: 10841,
+      seed: demoSeed,
       winnerPlayerId: 'user_demo_1',
       territories: territories,
       durationMs: 8000.0,
@@ -66,7 +67,7 @@ class TerritoryGameRepository {
 
     _historyRecords.add(
       RoundHistoryRecord(
-        roundId: 10841,
+        roundId: demoSeed,
         winner: RoundWinner(
           playerId: 'user_demo_1',
           username: '@amsexyledy',
@@ -92,19 +93,24 @@ class TerritoryGameRepository {
   /// Creates a new fresh round state
   CurrentRoundState createNewRound() {
     _roundCounter++;
-    final rawSeed =
-        'territory_round_${_roundCounter}_${math.Random().nextInt(9999999)}';
+    final prng = DeterministicRandom(_roundCounter * 1000003 + 7);
+    final seedNum = prng.nextInt(9999999);
+    final rawSeed = 'territory_round_${_roundCounter}_$seedNum';
     final seedHash = sha256.convert(utf8.encode(rawSeed)).toString();
 
     // Initial table with 1 or 2 NPC bets to keep the arena warm
-    final initialNpcBet = NpcEngineService.generateNpcBet(index: 0);
+    final initialNpcBet = NpcEngineService.generateNpcBet(seatIndex: 0);
+    final openingBets =
+        initialNpcBet != null ? <PlayerBet>[initialNpcBet] : <PlayerBet>[];
 
     return CurrentRoundState(
       roundId: _roundCounter,
       status: RoundStatus.bettingOpen,
-      bets: [initialNpcBet],
-      totalPotTon: initialNpcBet.currency == '💎' ? initialNpcBet.amount : 0.0,
-      totalPotStars: initialNpcBet.currency == 'stars'
+      bets: openingBets,
+      totalPotTon: initialNpcBet != null && initialNpcBet.currency == '💎'
+          ? initialNpcBet.amount
+          : 0.0,
+      totalPotStars: initialNpcBet != null && initialNpcBet.currency == 'stars'
           ? initialNpcBet.amount.toInt()
           : 0,
       timeRemainingMs: 15000,

@@ -49,7 +49,7 @@ class _PlinkoBetControlsWidgetState extends State<PlinkoBetControlsWidget> {
     final vm = widget.viewModel;
     final isTon = vm.currency == Currency.gram;
     final balanceStr = isTon
-        ? '${vm.gramBalance.toStringAsFixed(3)} TON'
+        ? '${vm.gramBalance.toStringAsFixed(3)} 💎'
         : '${vm.starsBalance} ⭐';
 
     return Container(
