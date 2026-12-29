@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/upgrade_game/view_models/upgrade_game_view_model.dart';
 import '../../models/upgrade_game/upgrade_game_models.dart';
 import '../../services/haptic.dart';
@@ -207,7 +208,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${vm.totalBetValue} ${vm.currency == UpgradeCurrency.ton ? 'TON' : '⭐'}',
+                          '${vm.totalBetValue} ${vm.currency == Currency.gram ? 'GRAM' : '⭐'}',
                           style: const TextStyle(
                             color: Color(0xFFA3E635),
                             fontFamily: 'monospace',
@@ -327,7 +328,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
               style: TextStyle(color: Colors.white54, fontSize: 11),
             ),
             Text(
-              '${vm.inventory.tonBalance.toStringAsFixed(3)} TON',
+              '${vm.inventory.gramBalance.toStringAsFixed(3)} TON',
               style: const TextStyle(
                 color: Color(0xFF22D3EE),
                 fontWeight: FontWeight.bold,
@@ -364,7 +365,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
             ),
             suffixIcon: TextButton(
               onPressed: () {
-                final maxBal = vm.inventory.tonBalance;
+                final maxBal = vm.inventory.gramBalance;
                 _tonController.text = maxBal.toStringAsFixed(2);
                 vm.setAdditionalTon(maxBal);
                 // HapticFeedbackService.tap();
@@ -593,7 +594,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Select Gifts from Inventory (${vm.inventory.gifts.length}):',
+              'Select Gifts from Inventory (${vm.inventory.ownedGifts.length}):',
               style: const TextStyle(color: Colors.white54, fontSize: 11),
             ),
             Text(
@@ -610,7 +611,7 @@ class _AssetSelectorModalState extends State<AssetSelectorModal> {
         const SizedBox(height: 8),
 
         InventoryGalleryView(
-          inventoryGifts: vm.inventory.gifts,
+          inventoryGifts: vm.inventory.ownedGifts,
           selectedGifts: vm.selectedInventoryGifts,
           onToggleGift: (gift) => vm.toggleInventoryGift(gift),
           maxHeight: 220,

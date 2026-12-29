@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../models/higher_lower/higher_lower_models.dart';
 
 /// Dynamic status message banner matching screenshots:
@@ -8,7 +9,7 @@ import '../../models/higher_lower/higher_lower_models.dart';
 class HigherLowerStatusWidget extends StatelessWidget {
   final HigherLowerRoundState state;
   final double potentialPayout;
-  final HigherLowerCurrency currency;
+  final Currency currency;
 
   const HigherLowerStatusWidget({
     super.key,
@@ -19,7 +20,7 @@ class HigherLowerStatusWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = currency == HigherLowerCurrency.stars ? '⭐' : 'TON';
+    final currencySymbol = currency == Currency.stars ? '⭐' : '💎';
 
     switch (state) {
       case HigherLowerRoundState.correct:

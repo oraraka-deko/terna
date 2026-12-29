@@ -1,3 +1,5 @@
+import 'package:terna/models/assets_type.dart';
+
 /// Difficulties available in Tower Climb
 enum TowerDifficulty {
   easy,
@@ -51,10 +53,7 @@ extension TowerDifficultyExtension on TowerDifficulty {
   }
 }
 
-enum TowerCurrency {
-  ton,
-  stars,
-}
+
 
 enum TowerTileStatus {
   hidden,
@@ -85,7 +84,7 @@ class TowerTileState {
 class TowerOutcome {
   final bool won;
   final double amount;
-  final TowerCurrency currency;
+  final Currency currency;
   final bool isGrandWin;
 
   const TowerOutcome({

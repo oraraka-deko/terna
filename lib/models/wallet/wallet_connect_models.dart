@@ -60,13 +60,13 @@ class TonDepositSession {
 class TonVerifyResult {
   final bool verified;
   final String? txHash;
-  final double? tonBalance;
+  final double? gramBalance;
   final String message;
 
   const TonVerifyResult({
     required this.verified,
     this.txHash,
-    this.tonBalance,
+    this.gramBalance,
     required this.message,
   });
 
@@ -74,7 +74,7 @@ class TonVerifyResult {
     return TonVerifyResult(
       verified: json['verified'] == true,
       txHash: json['txHash']?.toString(),
-      tonBalance: (json['tonBalance'] as num?)?.toDouble(),
+      gramBalance: (json['gramBalance'] as num?)?.toDouble(),
       message: json['message']?.toString() ?? (json['verified'] == true ? 'Deposit confirmed' : 'Pending verification'),
     );
   }

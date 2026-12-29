@@ -9,10 +9,10 @@ import 'package:terna/services/territory_game/territory_physics_service.dart';
 /// Repository managing Territory PvP rounds, mock user wallet balances, and game history
 class TerritoryGameRepository {
   // PLACEHOLDER: Demo user wallet balances until real backend integration
-  double _userTonBalance = 10.0;
+  double _usergramBalance = 10.0;
   int _userStarsBalance = 100;
 
-  double get userTonBalance => _userTonBalance;
+  double get usergramBalance => _usergramBalance;
   int get userStarsBalance => _userStarsBalance;
 
   int _roundCounter = 10842;
@@ -32,7 +32,7 @@ class TerritoryGameRepository {
         username: '@amsexyledy',
         avatar: 'assets/npc/avatars/7660412004.jpg',
         color: kVibrantTerritoryColors[0],
-        currency: 'ton',
+        currency: '💎',
         amount: 1.5,
         totalBet: 15.0,
         winProbability: 0.60,
@@ -43,7 +43,7 @@ class TerritoryGameRepository {
         username: '@Jevga22',
         avatar: 'assets/npc/avatars/1965297855.jpg',
         color: kVibrantTerritoryColors[1],
-        currency: 'ton',
+        currency: '💎',
         amount: 1.0,
         totalBet: 10.0,
         winProbability: 0.40,
@@ -94,7 +94,7 @@ class TerritoryGameRepository {
       roundId: _roundCounter,
       status: RoundStatus.bettingOpen,
       bets: [initialNpcBet],
-      totalPotTon: initialNpcBet.currency == 'ton' ? initialNpcBet.amount : 0.0,
+      totalPotTon: initialNpcBet.currency == '💎' ? initialNpcBet.amount : 0.0,
       totalPotStars: initialNpcBet.currency == 'stars' ? initialNpcBet.amount.toInt() : 0,
       timeRemainingMs: 15000,
       serverSeedHash: seedHash,
@@ -106,9 +106,9 @@ class TerritoryGameRepository {
 
   /// Deducts bet from user balance
   bool debitUserBalance(String currency, double amount) {
-    if (currency == 'ton') {
-      if (_userTonBalance < amount) return false;
-      _userTonBalance = double.parse((_userTonBalance - amount).toStringAsFixed(3));
+    if (currency == '💎') {
+      if (_usergramBalance < amount) return false;
+      _usergramBalance = double.parse((_usergramBalance - amount).toStringAsFixed(3));
       return true;
     } else {
       final intStars = amount.toInt();
@@ -121,7 +121,7 @@ class TerritoryGameRepository {
   /// Credits payout to user balance
   void creditUserPayout(double ton, int stars) {
     if (ton > 0) {
-      _userTonBalance = double.parse((_userTonBalance + ton).toStringAsFixed(3));
+      _usergramBalance = double.parse((_usergramBalance + ton).toStringAsFixed(3));
     }
     if (stars > 0) {
       _userStarsBalance += stars;

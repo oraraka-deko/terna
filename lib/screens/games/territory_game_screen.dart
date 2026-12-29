@@ -143,7 +143,7 @@ class _TerritoryGameScreenState extends State<TerritoryGameScreen> {
                                 // 3. Betting Controls
                                 TerritoryBettingControls(
                                   roundState: roundState,
-                                  userTonBalance: _viewModel.userTonBalance,
+                                  usergramBalance: _viewModel.usergramBalance,
                                   userStarsBalance: _viewModel.userStarsBalance,
                                   onPlaceBet: (curr, amt) {
                                     _viewModel.placeUserBet(currency: curr, amount: amt);

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/gifts/gift_item.dart';
 import '../../models/gift_shop/gift_shop_models.dart';
 import '../upgrade_game/gift_visual_widget.dart';
 
@@ -10,8 +12,8 @@ import '../upgrade_game/gift_visual_widget.dart';
 /// - Opens full animated details view on tap.
 /// - Blue price pill and padlock action button.
 class GiftShopCardWidget extends StatefulWidget {
-  final GiftShopItem item;
-  final GiftShopCurrency currentCurrency;
+  final GiftItem item;
+  final Currency currentCurrency;
   final VoidCallback onBuy;
   final VoidCallback onDetails;
 
@@ -212,7 +214,7 @@ class _GiftShopCardWidgetState extends State<GiftShopCardWidget> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    widget.currentCurrency == GiftShopCurrency.stars
+                                    widget.currentCurrency == Currency.stars
                                         ? '${item.priceStars}'
                                         : item.priceGram.toStringAsFixed(2),
                                     style: const TextStyle(
@@ -223,10 +225,10 @@ class _GiftShopCardWidgetState extends State<GiftShopCardWidget> {
                                   ),
                                   const SizedBox(width: 4),
                                   Icon(
-                                    widget.currentCurrency == GiftShopCurrency.stars
+                                    widget.currentCurrency == Currency.stars
                                         ? Icons.star_rounded
                                         : Icons.diamond_rounded,
-                                    color: widget.currentCurrency == GiftShopCurrency.stars
+                                    color: widget.currentCurrency == Currency.stars
                                         ? const Color(0xFFFBBF24)
                                         : Colors.white,
                                     size: 14,

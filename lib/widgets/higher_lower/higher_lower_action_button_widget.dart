@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../models/higher_lower/higher_lower_models.dart';
 
 /// Primary action button at the bottom of the screen matching screenshots:
@@ -10,7 +11,7 @@ class HigherLowerActionButtonWidget extends StatelessWidget {
   final HigherLowerRoundState state;
   final double betAmount;
   final double potentialPayout;
-  final HigherLowerCurrency currency;
+  final Currency currency;
   final int wins;
   final VoidCallback onStartGame;
   final VoidCallback onCollect;
@@ -37,8 +38,8 @@ class HigherLowerActionButtonWidget extends StatelessWidget {
       case HigherLowerRoundState.idle:
         button = _buildButton(
           title: 'Start game',
-          accentIcon: currency == HigherLowerCurrency.stars ? '✦' : '💎',
-          accentText: currency == HigherLowerCurrency.stars
+          accentIcon: currency == Currency.stars ? '✦' : '💎',
+          accentText: currency == Currency.stars
               ? '${betAmount.round()}'
               : '$betAmount TON',
           color: const Color(0xFF22C55E),
@@ -50,8 +51,8 @@ class HigherLowerActionButtonWidget extends StatelessWidget {
       case HigherLowerRoundState.correct:
         button = _buildButton(
           title: 'Collect',
-          accentIcon: currency == HigherLowerCurrency.stars ? '⚡' : '💎',
-          accentText: currency == HigherLowerCurrency.stars
+          accentIcon: currency == Currency.stars ? '⚡' : '💎',
+          accentText: currency == Currency.stars
               ? '${potentialPayout.round()}'
               : '$potentialPayout TON',
           color: const Color(0xFF22C55E),
@@ -63,8 +64,8 @@ class HigherLowerActionButtonWidget extends StatelessWidget {
       case HigherLowerRoundState.wrong:
         button = _buildButton(
           title: 'Play again',
-          accentIcon: currency == HigherLowerCurrency.stars ? '✦' : '💎',
-          accentText: currency == HigherLowerCurrency.stars
+          accentIcon: currency == Currency.stars ? '✦' : '💎',
+          accentText: currency == Currency.stars
               ? '${betAmount.round()}'
               : '$betAmount TON',
           color: const Color(0xFF22C55E),
@@ -76,8 +77,8 @@ class HigherLowerActionButtonWidget extends StatelessWidget {
       case HigherLowerRoundState.collected:
         button = _buildButton(
           title: 'Play again',
-          accentIcon: currency == HigherLowerCurrency.stars ? '✦' : '💎',
-          accentText: currency == HigherLowerCurrency.stars
+          accentIcon: currency == Currency.stars ? '✦' : '💎',
+          accentText: currency == Currency.stars
               ? '${betAmount.round()}'
               : '$betAmount TON',
           color: const Color(0xFF22C55E),
@@ -89,9 +90,9 @@ class HigherLowerActionButtonWidget extends StatelessWidget {
       case HigherLowerRoundState.playing:
         button = _buildButton(
           title: 'Collect',
-          accentIcon: wins > 0 ? (currency == HigherLowerCurrency.stars ? '⚡' : '💎') : null,
+          accentIcon: wins > 0 ? (currency == Currency.stars ? '⚡' : '💎') : null,
           accentText: wins > 0
-              ? (currency == HigherLowerCurrency.stars
+              ? (currency == Currency.stars
                   ? '${potentialPayout.round()}'
                   : '$potentialPayout TON')
               : null,
@@ -127,7 +128,7 @@ class HigherLowerActionButtonWidget extends StatelessWidget {
                 GestureDetector(
                   onTap: onSwitchWallet,
                   child: Text(
-                    'Playing with ${currency == HigherLowerCurrency.stars ? "Stars" : "TON"} · switch wallet ↑',
+                    'Playing with ${currency == Currency.stars ? "Stars" : "TON"} · switch wallet ↑',
                     style: const TextStyle(
                       color: Colors.white38,
                       fontSize: 11,

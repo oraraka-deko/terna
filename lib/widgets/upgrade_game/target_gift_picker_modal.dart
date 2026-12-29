@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/upgrade_game/view_models/upgrade_game_view_model.dart';
 import '../../models/upgrade_game/upgrade_game_models.dart';
 import '../../services/haptic.dart';
@@ -128,7 +129,7 @@ class _TargetGiftPickerModalState extends State<TargetGiftPickerModal> {
                         final gift = filteredGifts[index];
                         final isCurrentlyTarget =
                             vm.selectedTargetGift?.giftId == gift.giftId;
-                        final priceText = vm.currency == UpgradeCurrency.ton
+                        final priceText = vm.currency == Currency.gram
                             ? '${vm.starsToTon(gift.priceStars)} TON'
                             : '${gift.priceStars} ⭐';
 

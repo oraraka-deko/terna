@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/plinko_game/view_models/plinko_game_view_model.dart';
 import '../../models/plinko_game/plinko_models.dart';
 
@@ -13,8 +14,8 @@ class PlinkoDropButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = viewModel.currency == PlinkoCurrency.ton ? 'TON' : '⭐';
-    final amountFormatted = viewModel.currency == PlinkoCurrency.ton
+    final currencySymbol = viewModel.currency == Currency.gram ? '💎' : '⭐';
+    final amountFormatted = viewModel.currency == Currency.gram
         ? viewModel.betAmount.toStringAsFixed(2)
         : viewModel.betAmount.toInt().toString();
 

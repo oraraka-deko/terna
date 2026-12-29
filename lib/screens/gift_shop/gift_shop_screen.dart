@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/gifts/gift_item.dart';
 import '../../features/gift_shop/view_models/gift_shop_view_model.dart';
 import '../../models/gift_shop/gift_shop_models.dart';
 import '../../widgets/gift_shop/gift_shop_header_widget.dart';
@@ -58,7 +60,7 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
     );
   }
 
-  void _openDetailsModal(GiftShopItem item) {
+  void _openDetailsModal(GiftItem item) {
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.7),
@@ -74,7 +76,7 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
     );
   }
 
-  void _handlePurchase(GiftShopItem item) {
+  void _handlePurchase(GiftItem item) {
     final success = _viewModel.purchaseGift(item);
     if (!mounted) return;
 
@@ -102,7 +104,7 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
               const Icon(Icons.warning_amber_rounded, color: Color(0xFFF87171)),
               const SizedBox(width: 8),
               Text(
-                'Insufficient ${_viewModel.filterState.currency == GiftShopCurrency.stars ? "Stars" : "GRAM"} balance!',
+                'Insufficient ${_viewModel.filterState.currency == Currency.stars ? "Stars" : "GRAM"} balance!',
               ),
             ],
           ),

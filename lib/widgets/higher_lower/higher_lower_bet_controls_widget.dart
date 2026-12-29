@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../models/higher_lower/higher_lower_models.dart';
 
 /// Betting input and max win preview matching screenshots:
 /// [ Bet  ✦ 1 ]    [ Max win  ⚡ 20 Stars ]
 class HigherLowerBetControlsWidget extends StatelessWidget {
   final double betAmount;
-  final HigherLowerCurrency currency;
+  final Currency currency;
   final double maxWin;
   final bool isInteractive;
   final ValueChanged<double> onBetChanged;
-  final ValueChanged<HigherLowerCurrency> onCurrencyChanged;
+  final ValueChanged<Currency> onCurrencyChanged;
 
   const HigherLowerBetControlsWidget({
     super.key,
@@ -23,7 +24,7 @@ class HigherLowerBetControlsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = currency == HigherLowerCurrency.stars ? 'Stars' : 'TON';
+    final currencySymbol = currency == Currency.stars ? 'Stars' : '💎';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -55,17 +56,17 @@ class HigherLowerBetControlsWidget extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          currency == HigherLowerCurrency.stars ? '✦' : '💎',
+                          currency == Currency.stars ? '✦' : '💎',
                           style: TextStyle(
                             fontSize: 13,
-                            color: currency == HigherLowerCurrency.stars
+                            color: currency == Currency.stars
                                 ? const Color(0xFFFBBF24)
                                 : const Color(0xFF38BDF8),
                           ),
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          currency == HigherLowerCurrency.stars
+                          currency == Currency.stars
                               ? '${betAmount.round()}'
                               : betAmount.toStringAsFixed(2),
                           style: const TextStyle(
@@ -113,7 +114,7 @@ class HigherLowerBetControlsWidget extends StatelessWidget {
                       const Icon(Icons.bolt_rounded, size: 14, color: Color(0xFF38BDF8)),
                       const SizedBox(width: 2),
                       Text(
-                        '${maxWin.toStringAsFixed(currency == HigherLowerCurrency.stars ? 0 : 1)} $currencySymbol',
+                        '${maxWin.toStringAsFixed(currency == Currency.stars ? 0 : 1)} $currencySymbol',
                         style: const TextStyle(
                           color: Color(0xFF38BDF8),
                           fontSize: 12,
@@ -152,12 +153,12 @@ class HigherLowerBetControlsWidget extends StatelessWidget {
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final amount in currency == HigherLowerCurrency.stars
+                  for (final amount in currency == Currency.stars
                       ? [1.0, 5.0, 10.0, 25.0, 50.0]
                       : [0.1, 0.5, 1.0, 2.5, 5.0])
                     ChoiceChip(
                       label: Text(
-                        currency == HigherLowerCurrency.stars ? '${amount.round()} ⭐' : '$amount TON',
+                        currency == Currency.stars ? '${amount.round()} ⭐' : '$amount TON',
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                       selected: betAmount == amount,

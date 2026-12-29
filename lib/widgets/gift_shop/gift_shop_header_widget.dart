@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 import '../../models/gift_shop/gift_shop_models.dart';
 
 /// Top bar with user balance pills (Stars & GRAM) and navigation action.
 class GiftShopHeaderWidget extends StatelessWidget {
-  final GiftShopUserInventory inventory;
+  final UserInventory inventory;
   final VoidCallback? onBack;
 
   const GiftShopHeaderWidget({

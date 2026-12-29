@@ -139,12 +139,12 @@ class NpcEngineService {
   static PlayerBet generateNpcBet({
     required int index,
     Set<String>? existingPlayerIds,
-    String preferredCurrency = 'ton',
+    String preferredCurrency = '💎',
   }) {
     final npc = getRandomNpc(existingPlayerIds);
     final color = kVibrantTerritoryColors[(index + 1) % kVibrantTerritoryColors.length];
 
-    final isTon = preferredCurrency == 'ton' || _random.nextBool();
+    final isTon = preferredCurrency == '💎' || _random.nextBool();
     double amount;
     double totalBet;
 
@@ -166,7 +166,7 @@ class NpcEngineService {
       firstName: npc.firstName,
       avatar: npc.avatarAssetPath,
       color: color,
-      currency: isTon ? 'ton' : 'stars',
+      currency: isTon ? '💎' : 'stars',
       amount: amount,
       totalBet: totalBet,
       isPlaceholder: true,

@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/gifts/gift_item.dart';
 import '../../models/gift_shop/gift_shop_models.dart';
 import 'gift_shop_card_widget.dart';
 import 'gift_shop_promo_card_widget.dart';
 
 /// Responsive Grid / List displaying Gift items and promotional cards.
 class GiftShopGridWidget extends StatelessWidget {
-  final List<GiftShopItem> items;
-  final GiftShopCurrency currentCurrency;
+  final List<GiftItem> items;
+  final Currency currentCurrency;
   final GiftShopViewMode viewMode;
-  final ValueChanged<GiftShopItem> onBuy;
-  final ValueChanged<GiftShopItem> onDetails;
+  final ValueChanged<GiftItem> onBuy;
+  final ValueChanged<GiftItem> onDetails;
   final VoidCallback onResetFilters;
 
   const GiftShopGridWidget({

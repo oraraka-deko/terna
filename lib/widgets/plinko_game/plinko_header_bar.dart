@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/plinko_game/view_models/plinko_game_view_model.dart';
 import '../../models/plinko_game/plinko_models.dart';
 import '../../services/haptic.dart';
@@ -66,13 +67,13 @@ class PlinkoHeaderBar extends StatelessWidget {
               child: Row(
                 children: [
                   _buildCurrencyBtn(
-                    label: '💎 TON',
-                    currency: PlinkoCurrency.ton,
+                    label: '💎',
+                    currency: Currency.gram,
                     activeColor: const Color(0xFF06B6D4),
                   ),
                   _buildCurrencyBtn(
-                    label: '⭐ Stars',
-                    currency: PlinkoCurrency.stars,
+                    label: '⭐',
+                    currency: Currency.stars,
                     activeColor: const Color(0xFFFBBF24),
                   ),
                 ],
@@ -123,7 +124,7 @@ class PlinkoHeaderBar extends StatelessWidget {
 
   Widget _buildCurrencyBtn({
     required String label,
-    required PlinkoCurrency currency,
+    required Currency currency,
     required Color activeColor,
   }) {
     final isActive = viewModel.currency == currency;

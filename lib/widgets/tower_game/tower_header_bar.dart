@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/tower_game/view_models/tower_game_view_model.dart';
 import '../../models/tower_game/tower_game_models.dart';
 import '../../services/haptic.dart';
@@ -16,9 +17,9 @@ class TowerHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTon = viewModel.currency == TowerCurrency.ton;
+    final isTon = viewModel.currency == Currency.gram;
     final balanceStr = isTon
-        ? viewModel.tonBalance.toStringAsFixed(2)
+        ? viewModel.gramBalance.toStringAsFixed(2)
         : viewModel.starsBalance.toString();
 
     return Row(
@@ -69,7 +70,7 @@ class TowerHeaderBar extends StatelessWidget {
           onTap: () {
             if (!viewModel.isPlaying) {
               viewModel.setCurrency(
-                isTon ? TowerCurrency.stars : TowerCurrency.ton,
+                isTon ? Currency.stars : Currency.gram,
               );
             }
           },

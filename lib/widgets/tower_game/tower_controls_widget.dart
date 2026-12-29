@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/tower_game/view_models/tower_game_view_model.dart';
 import '../../models/tower_game/tower_game_models.dart';
 import '../../services/haptic.dart';
@@ -33,7 +34,7 @@ class _TowerControlsWidgetState extends State<TowerControlsWidget> {
     if (!widget.viewModel.isPlaying) {
       final currentTextVal = double.tryParse(_betController.text);
       if (currentTextVal != widget.viewModel.betAmount) {
-        _betController.text = widget.viewModel.currency == TowerCurrency.ton
+        _betController.text = widget.viewModel.currency == Currency.gram
             ? widget.viewModel.betAmount.toStringAsFixed(2)
             : widget.viewModel.betAmount.toInt().toString();
       }
@@ -136,10 +137,10 @@ class _TowerControlsWidgetState extends State<TowerControlsWidget> {
                 Expanded(
                   child: _buildCurrencyTab(
                     label: 'Stars',
-                    isActive: vm.currency == TowerCurrency.stars,
+                    isActive: vm.currency == Currency.stars,
                     activeColor: const Color(0xFF9333EA).withValues(alpha: 0.35),
                     activeBorderColor: const Color(0xFFA855F7).withValues(alpha: 0.6),
-                    onTap: isLocked ? null : () => vm.setCurrency(TowerCurrency.stars),
+                    onTap: isLocked ? null : () => vm.setCurrency(Currency.stars),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -148,10 +149,10 @@ class _TowerControlsWidgetState extends State<TowerControlsWidget> {
                 Expanded(
                   child: _buildCurrencyTab(
                     label: '💎 TON',
-                    isActive: vm.currency == TowerCurrency.ton,
+                    isActive: vm.currency == Currency.gram,
                     activeColor: const Color(0xFF06B6D4).withValues(alpha: 0.25),
                     activeBorderColor: const Color(0xFF22D3EE).withValues(alpha: 0.6),
-                    onTap: isLocked ? null : () => vm.setCurrency(TowerCurrency.ton),
+                    onTap: isLocked ? null : () => vm.setCurrency(Currency.gram),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -195,7 +196,7 @@ class _TowerControlsWidgetState extends State<TowerControlsWidget> {
           // 3. Quick Chips: 20 | 50 | 200
           Row(
             children: [20.0, 50.0, 200.0].map((chip) {
-              final chipDisplay = vm.currency == TowerCurrency.ton
+              final chipDisplay = vm.currency == Currency.gram
                   ? (chip / 100.0).toStringAsFixed(2)
                   : chip.toInt().toString();
 
@@ -268,7 +269,7 @@ class _TowerControlsWidgetState extends State<TowerControlsWidget> {
                   child: Row(
                     children: [
                       Text(
-                        vm.currency == TowerCurrency.ton ? '💎' : '⭐',
+                        vm.currency == Currency.gram ? '💎' : '⭐',
                         style: const TextStyle(fontSize: 14),
                       ),
                       const SizedBox(width: 6),

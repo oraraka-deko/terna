@@ -1,23 +1,46 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/plinko_game/plinko_models.dart';
 import 'package:terna/services/haptic.dart';
 import 'package:terna/services/plinko_game/plinko_audio_service.dart';
 import 'package:terna/services/plinko_game/plinko_game_repository.dart';
-
 class PlinkoGameViewModel extends ChangeNotifier {
-  final PlinkoGameRepository repository;
+final PlinkoGameRepository repository;
   final TickerProvider vsync;
+  final void Function(UserInventory) onInventoryChanged;
+
+  UserInventory inventory;
 
   PlinkoGameViewModel({
     required this.repository,
     required this.vsync,
+    required this.inventory,
+    required this.onInventoryChanged,
   }) {
     _initBoard();
     _startTicker();
   }
 
+  // Settings (unchanged)
+  Currency currency = Currency.gram;
+  double betAmount = 0.2;
+  PlinkoRisk risk = PlinkoRisk.medium;
+
+  // Live state (unchanged)
+  final List<PlinkoPeg> pegs = [];
+  final List<PlinkoBucket> buckets = [];
+  final List<PlinkoBall> balls = [];
+  final List<PlinkoWinRecord> recentMultipliers = [];
+  PlinkoWinRecord? lastWin;
+
+  Ticker? _ticker;
+
+  double get gramBalance => inventory.gramBalance;
+  int get starsBalance => inventory.starsBalance;
+  int get activeBallsCount => balls.where((b) => !b.settled).length;
   // Board Geometry Constants matching PlinkoGame.tsx
   static const double width = 380.0;
   static const double height = 470.0;
@@ -27,23 +50,9 @@ class PlinkoGameViewModel extends ChangeNotifier {
   static const double dy = (endY - startY) / (rows - 1);
   static const double pitch = 23.5;
 
-  // Settings
-  PlinkoCurrency currency = PlinkoCurrency.ton;
-  double betAmount = 0.2;
-  PlinkoRisk risk = PlinkoRisk.medium;
 
-  // Live state
-  final List<PlinkoPeg> pegs = [];
-  final List<PlinkoBucket> buckets = [];
-  final List<PlinkoBall> balls = [];
-  final List<PlinkoWinRecord> recentMultipliers = [];
-  PlinkoWinRecord? lastWin;
 
-  Ticker? _ticker;
 
-  double get tonBalance => repository.tonBalance;
-  int get starsBalance => repository.starsBalance;
-  int get activeBallsCount => balls.where((b) => !b.settled).length;
 
   static double getPegY(int r) => startY + r * dy;
 
@@ -95,9 +104,9 @@ class PlinkoGameViewModel extends ChangeNotifier {
 
   // --- Setting Handlers ---
 
-  void setCurrency(PlinkoCurrency newCurrency) {
+  void setCurrency(Currency newCurrency) {
     currency = newCurrency;
-    if (currency == PlinkoCurrency.stars) {
+    if (currency == Currency.stars) {
       if (betAmount < 10) betAmount = 10.0;
     } else {
       if (betAmount > 10) betAmount = 0.2;
@@ -116,7 +125,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
   }
 
   void setBetAmount(double val) {
-    if (currency == PlinkoCurrency.stars) {
+    if (currency == Currency.stars) {
       betAmount = max(10.0, val.floorToDouble());
     } else {
       betAmount = max(0.05, double.parse(val.toStringAsFixed(2)));
@@ -125,7 +134,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
   }
 
   void addBetIncrement(double inc) {
-    if (currency == PlinkoCurrency.stars) {
+    if (currency == Currency.stars) {
       betAmount = (betAmount + inc).floorToDouble();
     } else {
       betAmount = double.parse((betAmount + inc).toStringAsFixed(2));
@@ -136,8 +145,8 @@ class PlinkoGameViewModel extends ChangeNotifier {
   }
 
   void setMaxBet() {
-    final currentBal = currency == PlinkoCurrency.ton ? tonBalance : starsBalance.toDouble();
-    if (currency == PlinkoCurrency.stars) {
+    final currentBal = currency == Currency.gram ? gramBalance : starsBalance.toDouble();
+    if (currency == Currency.stars) {
       betAmount = max(10.0, currentBal.floorToDouble());
     } else {
       betAmount = max(0.05, double.parse(currentBal.toStringAsFixed(2)));
@@ -148,7 +157,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
   }
 
   void clearBet() {
-    betAmount = currency == PlinkoCurrency.stars ? 10.0 : 0.1;
+    betAmount = currency == Currency.stars ? 10.0 : 0.1;
     PlinkoAudioService.playPegClick();
     // HapticFeedbackService.tap();
     notifyListeners();
@@ -156,23 +165,40 @@ class PlinkoGameViewModel extends ChangeNotifier {
 
   // --- Drop Ball Action ---
 
+ void _updateBalances({double? gramDelta, int? starsDelta}) {
+    inventory = inventory.copyWith(
+      gramBalance: gramDelta != null
+          ? max(0.0, inventory.gramBalance + gramDelta)
+          : inventory.gramBalance,
+      starsBalance: starsDelta != null
+          ? max(0, inventory.starsBalance + starsDelta)
+          : inventory.starsBalance,
+    );
+    onInventoryChanged(inventory);
+  }
+
   void dropBall() {
-    final currentBal = currency == PlinkoCurrency.ton ? tonBalance : starsBalance.toDouble();
+    final currentBal = currency == Currency.gram
+        ? gramBalance
+        : starsBalance.toDouble();
+
     if (currentBal < betAmount || betAmount <= 0) {
-      // HapticFeedbackService.error();
       return;
     }
 
-    // Deduct bet from demo balance
-    repository.deductBalance(currency, betAmount);
+    // Deduct bet immediately
+    if (currency == Currency.gram) {
+      _updateBalances(gramDelta: -betAmount);
+    } else {
+      _updateBalances(starsDelta: -betAmount.toInt());
+    }
 
     PlinkoAudioService.playDrop();
-    // HapticFeedbackService.lightImpact();
 
     final path = repository.generatePath();
-    final bucketIndex = path.reduce((a, b) => a + b); // 0 to 12
+    final bucketIndex = path.reduce((a, b) => a + b);
     final multiplier = risk.multipliers[bucketIndex];
-    final payout = currency == PlinkoCurrency.ton
+    final payout = currency == Currency.gram
         ? double.parse((betAmount * multiplier).toStringAsFixed(4))
         : (betAmount * multiplier).roundToDouble();
 
@@ -210,7 +236,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
       ),
     );
 
-    final ball = PlinkoBall(
+   final ball = PlinkoBall(
       id: 'ball_${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(9999)}',
       x: width / 2.0,
       y: 35.0,
@@ -220,7 +246,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
       payoutAmount: payout,
       bucketIndex: bucketIndex,
       waypoints: waypoints,
-      isPlaceholder: true, // FLAG: simulated offline path
+      isPlaceholder: true,
     );
 
     balls.add(ball);
@@ -229,7 +255,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
 
   // --- Continuous Animation Loop ---
 
-  void _startTicker() {
+ void _startTicker() {
     _ticker = vsync.createTicker((_) {
       var needsRepaint = false;
 
@@ -253,11 +279,11 @@ class PlinkoGameViewModel extends ChangeNotifier {
       final activeBalls = <PlinkoBall>[];
       final random = Random();
 
-      for (final ball in balls) {
+   for (final ball in balls) {
         if (ball.settled) continue;
 
         needsRepaint = true;
-        ball.wpT += 0.088; // ~11 frames between bounces
+        ball.wpT += 0.088;
 
         if (ball.wpT >= 1.0) {
           ball.wpT = 0.0;
@@ -268,8 +294,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
 
             if (currWp.pegIdx != null && currWp.pegIdx! < pegs.length) {
               pegs[currWp.pegIdx!].hit = 1.0;
-              PlinkoAudioService.playPegClick(550.0 + (random.nextDouble() * 260.0));
-              // HapticFeedbackService.lightImpact();
+              PlinkoAudioService.playPegClick(550.0 + (Random().nextDouble() * 260.0));
             }
 
             if (currWp.isBucket || ball.wpIdx >= ball.waypoints.length - 1) {
@@ -277,8 +302,12 @@ class PlinkoGameViewModel extends ChangeNotifier {
               final b = buckets[ball.bucketIndex.clamp(0, buckets.length - 1)];
               b.hitCount = 1.0;
 
-              // Credit winnings
-              repository.creditBalance(ball.currency, ball.payoutAmount);
+              // Credit winnings to shared inventory
+              if (ball.currency == Currency.gram) {
+                _updateBalances(gramDelta: ball.payoutAmount);
+              } else {
+                _updateBalances(starsDelta: ball.payoutAmount.toInt());
+              }
 
               final winRec = PlinkoWinRecord(
                 id: 'rec_${DateTime.now().microsecondsSinceEpoch}',
@@ -286,7 +315,7 @@ class PlinkoGameViewModel extends ChangeNotifier {
                 color: b.color,
                 payout: ball.payoutAmount,
                 currency: ball.currency,
-                isPlaceholder: true, // FLAG PLACEHOLDER
+                isPlaceholder: true,
               );
 
               lastWin = winRec;
@@ -297,7 +326,6 @@ class PlinkoGameViewModel extends ChangeNotifier {
 
               if (ball.multiplier >= 1.0) {
                 PlinkoAudioService.playVictory();
-                // HapticFeedbackService.success();
               } else {
                 PlinkoAudioService.playTick();
               }
@@ -327,9 +355,8 @@ class PlinkoGameViewModel extends ChangeNotifier {
         if (!ball.settled) {
           activeBalls.add(ball);
         }
-      }
+   }
 
-      // Cleanup finished balls (keep recent for memory conservation)
       if (balls.length > 30) {
         balls.removeWhere((b) => b.settled);
       }

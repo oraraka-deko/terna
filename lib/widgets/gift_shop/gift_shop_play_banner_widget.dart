@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../models/gift_shop/gift_shop_models.dart';
 
 /// Hero banner matching Image 1: "Play With" currency selector (Stars vs GRAM)
 class GiftShopPlayBannerWidget extends StatelessWidget {
-  final GiftShopCurrency currentCurrency;
-  final ValueChanged<GiftShopCurrency> onCurrencyChanged;
+  final Currency currentCurrency;
+  final ValueChanged<Currency> onCurrencyChanged;
 
   const GiftShopPlayBannerWidget({
     super.key,
@@ -66,13 +67,13 @@ class GiftShopPlayBannerWidget extends StatelessWidget {
               children: [
                 // Stars option
                 GestureDetector(
-                  onTap: () => onCurrencyChanged(GiftShopCurrency.stars),
+                  onTap: () => onCurrencyChanged(Currency.stars),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: currentCurrency == GiftShopCurrency.stars
+                      color: currentCurrency == Currency.stars
                           ? const Color(0xFFFBBF24)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(24),
@@ -82,12 +83,12 @@ class GiftShopPlayBannerWidget extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.star_rounded,
-                          color: currentCurrency == GiftShopCurrency.stars
+                          color: currentCurrency == Currency.stars
                               ? Colors.black
                               : Colors.white70,
                           size: 20,
                         ),
-                        if (currentCurrency == GiftShopCurrency.stars) ...[
+                        if (currentCurrency == Currency.stars) ...[
                           const SizedBox(width: 4),
                           const Text(
                             'Stars',
@@ -105,13 +106,13 @@ class GiftShopPlayBannerWidget extends StatelessWidget {
                 const SizedBox(width: 4),
                 // GRAM / TON diamond option
                 GestureDetector(
-                  onTap: () => onCurrencyChanged(GiftShopCurrency.gram),
+                  onTap: () => onCurrencyChanged(Currency.gram),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: currentCurrency == GiftShopCurrency.gram
+                      color: currentCurrency == Currency.gram
                           ? const Color(0xFF38BDF8)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(24),
@@ -121,12 +122,12 @@ class GiftShopPlayBannerWidget extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.diamond_rounded,
-                          color: currentCurrency == GiftShopCurrency.gram
+                          color: currentCurrency == Currency.gram
                               ? Colors.black
                               : Colors.white60,
                           size: 20,
                         ),
-                        if (currentCurrency == GiftShopCurrency.gram) ...[
+                        if (currentCurrency == Currency.gram) ...[
                           const SizedBox(width: 4),
                           const Text(
                             'GRAM',

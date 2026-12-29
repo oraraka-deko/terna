@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/tower_game/tower_game_models.dart';
 import 'package:terna/services/haptic.dart';
 import 'package:terna/services/tower_game/tower_audio_service.dart';
@@ -7,14 +9,20 @@ import 'package:terna/services/tower_game/tower_game_repository.dart';
 
 class TowerGameViewModel extends ChangeNotifier {
   final TowerGameRepository repository;
+  final void Function(UserInventory) onInventoryChanged;
 
-  TowerGameViewModel({required this.repository}) {
+  UserInventory inventory;
+
+  TowerGameViewModel({
+    required this.repository,
+    required this.inventory,
+    required this.onInventoryChanged,
+  }) {
     _resetBoard();
   }
 
-  // Settings & Toggles
   TowerDifficulty difficulty = TowerDifficulty.medium;
-  TowerCurrency currency = TowerCurrency.ton;
+  Currency currency = Currency.gram;   // ← shared type
   double betAmount = 0.2;
 
   // Active game state
@@ -33,11 +41,161 @@ class TowerGameViewModel extends ChangeNotifier {
   // Outcome banner state
   TowerOutcome? lastOutcome;
 
-  double get tonBalance => repository.tonBalance;
-  int get starsBalance => repository.starsBalance;
+double get gramBalance => inventory.gramBalance;
+  int get starsBalance => inventory.starsBalance;
 
+  void _updateBalances({double? gramDelta, int? starsDelta}) {
+    inventory = inventory.copyWith(
+      gramBalance: gramDelta != null
+          ? max(0.0, inventory.gramBalance + gramDelta)
+          : inventory.gramBalance,
+      starsBalance: starsDelta != null
+          ? max(0, inventory.starsBalance + starsDelta)
+          : inventory.starsBalance,
+    );
+    onInventoryChanged(inventory);
+  }
+
+  void setCurrency(Currency newCurr) {          // ← shared type
+    if (isPlaying) return;
+    currency = newCurr;
+    if (currency == Currency.stars && betAmount < 10) {
+      betAmount = 20.0;
+    } else if (currency == Currency.gram && betAmount > 10) {
+      betAmount = 0.2;
+    }
+    TowerAudioService.playClick();
+    notifyListeners();
+  }
+
+  void setMaxBet() {
+    if (isPlaying) return;
+    if (currency == Currency.gram) {
+      betAmount = double.parse(gramBalance.toStringAsFixed(2));
+    } else {
+      betAmount = starsBalance.toDouble();
+    }
+    TowerAudioService.playClick();
+    notifyListeners();
+  }
+
+  void startGame() {
+    if (isPlaying || isProcessing) return;
+
+    final currentBal = currency == Currency.gram
+        ? gramBalance
+        : starsBalance.toDouble();
+
+    if (currentBal < betAmount || betAmount <= 0) {
+      TowerAudioService.playBust();
+      return;
+    }
+
+    isProcessing = true;
+    lastOutcome = null;
+    _resetBoard();
+
+    // Deduct bet
+    if (currency == Currency.gram) {
+      _updateBalances(gramDelta: -betAmount);
+    } else {
+      _updateBalances(starsDelta: -betAmount.toInt());
+    }
+
+    _secretGrid = repository.generateGrid(difficulty);
+    final seedString =
+        'tower_${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(999999)}';
+    serverSeedHash = repository.generateSeedHash(seedString);
+
+    currentRow = 0;
+    currentMultiplier = 1.0;
+    isPlaying = true;
+    isProcessing = false;
+
+    TowerAudioService.playClick();
+    notifyListeners();
+  }
+
+  void pickTile(int rowIndex, int colIndex) {
+    if (!isPlaying || isProcessing || rowIndex != currentRow) return;
+
+    isProcessing = true;
+    final isTrap = _secretGrid[rowIndex][colIndex] == TowerTileStatus.trap;
+
+    if (isTrap) {
+      TowerAudioService.playBust();
+      isPlaying = false;
+      lastOutcome = TowerOutcome(
+        won: false,
+        amount: betAmount,
+        currency: currency,
+      );
+      _revealFullBoard(pickedRow: rowIndex, pickedCol: colIndex);
+      isProcessing = false;
+      notifyListeners();
+    } else {
+      final multipliers = difficulty.multipliers;
+      currentMultiplier = multipliers[rowIndex];
+
+      board[rowIndex][colIndex] = const TowerTileState(
+        status: TowerTileStatus.safe,
+        isPicked: true,
+      );
+
+      if (rowIndex == TowerGameRepository.rows - 1) {
+        // Grand win
+        final payout = cashoutValue;
+        if (currency == Currency.gram) {
+          _updateBalances(gramDelta: payout);
+        } else {
+          _updateBalances(starsDelta: payout.toInt());
+        }
+
+        TowerAudioService.playGrandWin();
+        isPlaying = false;
+        lastOutcome = TowerOutcome(
+          won: true,
+          amount: payout,
+          currency: currency,
+          isGrandWin: true,
+        );
+        _revealFullBoard();
+        isProcessing = false;
+        notifyListeners();
+      } else {
+        TowerAudioService.playStepSafe();
+        currentRow = rowIndex + 1;
+        isProcessing = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  void cashOut() {
+    if (!isPlaying || isProcessing || currentRow == 0) return;
+
+    isProcessing = true;
+    final payout = cashoutValue;
+
+    if (currency == Currency.gram) {
+      _updateBalances(gramDelta: payout);
+    } else {
+      _updateBalances(starsDelta: payout.toInt());
+    }
+
+    TowerAudioService.playCashOut();
+    isPlaying = false;
+    lastOutcome = TowerOutcome(
+      won: true,
+      amount: payout,
+      currency: currency,
+    );
+    _revealFullBoard();
+    isProcessing = false;
+    notifyListeners();
+  }
   double get cashoutValue {
-    if (currency == TowerCurrency.ton) {
+    if (currency == Currency.gram) {
       return double.parse((betAmount * currentMultiplier).toStringAsFixed(2));
     } else {
       return (betAmount * currentMultiplier).roundToDouble();
@@ -64,18 +222,6 @@ class TowerGameViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setCurrency(TowerCurrency newCurr) {
-    if (isPlaying) return;
-    currency = newCurr;
-    if (currency == TowerCurrency.stars && betAmount < 10) {
-      betAmount = 20.0;
-    } else if (currency == TowerCurrency.ton && betAmount > 10) {
-      betAmount = 0.2;
-    }
-   // HapticFeedbackService.tap();
-    TowerAudioService.playClick();
-    notifyListeners();
-  }
 
   void setBetAmount(double val) {
     if (isPlaying) return;
@@ -85,7 +231,7 @@ class TowerGameViewModel extends ChangeNotifier {
 
   void incrementBet() {
     if (isPlaying) return;
-    if (currency == TowerCurrency.ton) {
+    if (currency == Currency.gram) {
       betAmount = double.parse((betAmount + 0.1).toStringAsFixed(2));
     } else {
       betAmount = betAmount + 10;
@@ -97,7 +243,7 @@ class TowerGameViewModel extends ChangeNotifier {
 
   void decrementBet() {
     if (isPlaying) return;
-    if (currency == TowerCurrency.ton) {
+    if (currency == Currency.gram) {
       betAmount = max(0.1, double.parse((betAmount - 0.1).toStringAsFixed(2)));
     } else {
       betAmount = max(10.0, betAmount - 10);
@@ -109,7 +255,7 @@ class TowerGameViewModel extends ChangeNotifier {
 
   void setQuickChip(double chip) {
     if (isPlaying) return;
-    if (currency == TowerCurrency.ton) {
+    if (currency == Currency.gram) {
       betAmount = double.parse((chip / 100.0).toStringAsFixed(2));
     } else {
       betAmount = chip;
@@ -119,141 +265,10 @@ class TowerGameViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setMaxBet() {
-    if (isPlaying) return;
-    if (currency == TowerCurrency.ton) {
-      betAmount = double.parse(tonBalance.toStringAsFixed(2));
-    } else {
-      betAmount = starsBalance.toDouble();
-    }
-   // HapticFeedbackService.tap();
-    TowerAudioService.playClick();
-    notifyListeners();
-  }
-
   // --- Core Gameplay Actions ---
 
-  void startGame() {
-    if (isPlaying || isProcessing) return;
 
-    final currentBal = currency == TowerCurrency.ton ? tonBalance : starsBalance.toDouble();
-    if (currentBal < betAmount || betAmount <= 0) {
-      TowerAudioService.playBust();
-    //  HapticFeedbackService.error();
-      return;
-    }
 
-    isProcessing = true;
-    lastOutcome = null;
-    _resetBoard();
-
-    // Deduct bet
-    repository.deductBalance(currency, betAmount);
-
-    // Generate secret grid
-    _secretGrid = repository.generateGrid(difficulty);
-
-    // Seed hash
-    final seedString = 'tower_${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(999999)}';
-    serverSeedHash = repository.generateSeedHash(seedString);
-
-    currentRow = 0;
-    currentMultiplier = 1.0;
-    isPlaying = true;
-    isProcessing = false;
-
-    TowerAudioService.playClick();
-  //  HapticFeedbackService.lightImpact();
-    notifyListeners();
-  }
-
-  void pickTile(int rowIndex, int colIndex) {
-    if (!isPlaying || isProcessing || rowIndex != currentRow) return;
-
-    isProcessing = true;
-   // HapticFeedbackService.tap();
-
-    final isTrap = _secretGrid[rowIndex][colIndex] == TowerTileStatus.trap;
-
-    if (isTrap) {
-      // 1. Trap / Bust
-      TowerAudioService.playBust();
-    //  HapticFeedbackService.error();
-
-      isPlaying = false;
-      lastOutcome = TowerOutcome(
-        won: false,
-        amount: betAmount,
-        currency: currency,
-      );
-
-      // Reveal full board
-      _revealFullBoard(pickedRow: rowIndex, pickedCol: colIndex);
-      isProcessing = false;
-      notifyListeners();
-    } else {
-      // 2. Safe Tile Revealed
-      final multipliers = difficulty.multipliers;
-      currentMultiplier = multipliers[rowIndex];
-
-      // Mark this tile safe and picked
-      board[rowIndex][colIndex] = const TowerTileState(
-        status: TowerTileStatus.safe,
-        isPicked: true,
-      );
-
-      if (rowIndex == TowerGameRepository.rows - 1) {
-        // Cleared Row 6 (Level 7) - GRAND WIN!
-        TowerAudioService.playGrandWin();
-      //  HapticFeedbackService.heavyImpact();
-      //  HapticFeedbackService.success();
-
-        final payout = cashoutValue;
-        repository.creditBalance(currency, payout);
-
-        isPlaying = false;
-        lastOutcome = TowerOutcome(
-          won: true,
-          amount: payout,
-          currency: currency,
-          isGrandWin: true,
-        );
-
-        _revealFullBoard();
-        isProcessing = false;
-        notifyListeners();
-      } else {
-        // Step progression
-        TowerAudioService.playStepSafe();
-      //  HapticFeedbackService.lightImpact();
-        currentRow = rowIndex + 1;
-        isProcessing = false;
-        notifyListeners();
-      }
-    }
-  }
-
-  void cashOut() {
-    if (!isPlaying || isProcessing || currentRow == 0) return;
-
-    isProcessing = true;
-    final payout = cashoutValue;
-    repository.creditBalance(currency, payout);
-
-    TowerAudioService.playCashOut();
-  //  HapticFeedbackService.success();
-
-    isPlaying = false;
-    lastOutcome = TowerOutcome(
-      won: true,
-      amount: payout,
-      currency: currency,
-    );
-
-    _revealFullBoard();
-    isProcessing = false;
-    notifyListeners();
-  }
 
   void _revealFullBoard({int? pickedRow, int? pickedCol}) {
     for (var r = 0; r < TowerGameRepository.rows; r++) {

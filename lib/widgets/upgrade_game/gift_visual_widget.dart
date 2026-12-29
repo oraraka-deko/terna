@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
-import 'package:terna/models/upgrade_game/telegram_gift_model.dart';
+import 'package:terna/models/gifts/gift_item.dart';
 
 /// Reusable widget for rendering Telegram Gifts.
 /// Performance-optimized:
@@ -8,7 +8,7 @@ import 'package:terna/models/upgrade_game/telegram_gift_model.dart';
 /// - Only instantiates and plays GZip Lottie .tgs animation when explicitly requested
 ///   (e.g. details view) or when hovered/touched via [animateOnHover].
 class GiftVisualWidget extends StatefulWidget {
-  final TelegramGift? gift;
+  final GiftItem? gift;
   final String? giftId;
   final String? name;
   final double size;

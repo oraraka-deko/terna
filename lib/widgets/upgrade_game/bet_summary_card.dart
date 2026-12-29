@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/upgrade_game/view_models/upgrade_game_view_model.dart';
 import '../../models/upgrade_game/upgrade_game_models.dart';
 import 'gift_visual_widget.dart';
@@ -16,7 +17,7 @@ class BetSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = viewModel.currency == UpgradeCurrency.ton ? '💎' : '⭐';
+    final currencySymbol = viewModel.currency == Currency.gram ? '💎' : '⭐';
     final hasBet = viewModel.totalBetValue > 0;
 
     return Material(
@@ -76,7 +77,7 @@ class BetSummaryCard extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     viewModel.totalBetValue > 0
-                        ? (viewModel.currency == UpgradeCurrency.ton
+                        ? (viewModel.currency == Currency.gram
                             ? viewModel.totalBetValue.toStringAsFixed(2)
                             : viewModel.totalBetValue.toInt().toString())
                         : '0',

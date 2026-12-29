@@ -1,3 +1,5 @@
+import 'package:terna/models/assets_type.dart';
+
 import '../../models/higher_lower/higher_lower_models.dart';
 import '../api/gateway_api_service.dart';
 
@@ -7,17 +9,17 @@ class HigherLowerRepository {
   final GatewayApiService _api = GatewayApiService();
 
   int _starsBalance = 100;
-  double _tonBalance = 10.0;
+  double _gramBalance = 10.0;
 
   int get starsBalance => _starsBalance;
-  double get tonBalance => _tonBalance;
+  double get gramBalance => _gramBalance;
 
   final List<HigherLowerRoundHistory> _history = [];
   List<HigherLowerRoundHistory> get history => List.unmodifiable(_history);
 
   /// Deducts bet amount from the specified currency balance
-  bool debitBet(double amount, HigherLowerCurrency currency) {
-    if (currency == HigherLowerCurrency.stars) {
+  bool debitBet(double amount, Currency currency) {
+    if (currency == Currency.stars) {
       final stars = amount.round();
       if (_starsBalance >= stars) {
         _starsBalance -= stars;
@@ -25,8 +27,8 @@ class HigherLowerRepository {
       }
       return false;
     } else {
-      if (_tonBalance >= amount) {
-        _tonBalance = double.parse((_tonBalance - amount).toStringAsFixed(3));
+      if (_gramBalance >= amount) {
+        _gramBalance = double.parse((_gramBalance - amount).toStringAsFixed(3));
         return true;
       }
       return false;
@@ -34,11 +36,11 @@ class HigherLowerRepository {
   }
 
   /// Credits collected winnings to user balance
-  void creditWin(double amount, HigherLowerCurrency currency) {
-    if (currency == HigherLowerCurrency.stars) {
+  void creditWin(double amount, Currency currency) {
+    if (currency == Currency.stars) {
       _starsBalance += amount.round();
     } else {
-      _tonBalance = double.parse((_tonBalance + amount).toStringAsFixed(3));
+      _gramBalance = double.parse((_gramBalance + amount).toStringAsFixed(3));
     }
   }
 
@@ -51,17 +53,17 @@ class HigherLowerRepository {
   }
 
   /// Optional remote sync with Cloudflare Edge Gateway
-  Future<Map<String, dynamic>?> syncStartOnGateway(double betAmount, HigherLowerCurrency currency) async {
+  Future<Map<String, dynamic>?> syncStartOnGateway(double betAmount, Currency currency) async {
     try {
       final res = await _api.startHigherLower(
-        currency: currency == HigherLowerCurrency.stars ? 'stars' : 'ton',
+        currency: currency == Currency.stars ? 'stars' : '💎',
         betAmount: betAmount,
       );
       if (res['starsBalance'] != null) {
         _starsBalance = (res['starsBalance'] as num).toInt();
       }
-      if (res['tonBalance'] != null) {
-        _tonBalance = (res['tonBalance'] as num).toDouble();
+      if (res['gramBalance'] != null) {
+        _gramBalance = (res['gramBalance'] as num).toDouble();
       }
       return res;
     } catch (_) {
@@ -83,8 +85,8 @@ class HigherLowerRepository {
       if (res['starsBalance'] != null) {
         _starsBalance = (res['starsBalance'] as num).toInt();
       }
-      if (res['tonBalance'] != null) {
-        _tonBalance = (res['tonBalance'] as num).toDouble();
+      if (res['gramBalance'] != null) {
+        _gramBalance = (res['gramBalance'] as num).toDouble();
       }
       return res;
     } catch (_) {

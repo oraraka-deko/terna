@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 
-enum PlinkoCurrency {
-  ton,
-  stars,
-}
 
 enum PlinkoRisk {
   low,
@@ -154,7 +151,7 @@ class PlinkoBall {
   double x;
   double y;
   final double r;
-  final PlinkoCurrency currency;
+  final Currency currency;
   final double betAmount;
   final double multiplier;
   final double payoutAmount;
@@ -192,7 +189,7 @@ class PlinkoWinRecord {
   final double multiplier;
   final Color color;
   final double payout;
-  final PlinkoCurrency currency;
+  final Currency currency;
 
   /// FLAG: isPlaceholder marks simulated offline records
   final bool isPlaceholder;

@@ -223,11 +223,11 @@ class _PlayerRosterWidgetState extends State<PlayerRosterWidget> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          bet.currency == 'ton'
+                          bet.currency == '💎'
                               ? '${bet.amount.toStringAsFixed(2)} TON'
                               : '${bet.amount.toInt()} ⭐',
                           style: TextStyle(
-                            color: bet.currency == 'ton'
+                            color: bet.currency == '💎'
                                 ? const Color(0xFF2DD4BF)
                                 : const Color(0xFFFBBF24),
                             fontSize: 12,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/gifts/gift_item.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 import '../../models/gift_shop/gift_shop_models.dart';
 import '../upgrade_game/gift_visual_widget.dart';
 
@@ -7,8 +9,8 @@ import '../upgrade_game/gift_visual_widget.dart';
 /// - User's owned gifts gallery
 /// - Placeholder badges clearly flagged for future backend hookup
 class GiftShopMyGiftsWidget extends StatelessWidget {
-  final GiftShopUserInventory inventory;
-  final ValueChanged<GiftShopItem> onGiftTap;
+  final UserInventory inventory;
+  final ValueChanged<GiftItem> onGiftTap;
 
   const GiftShopMyGiftsWidget({
     super.key,
@@ -86,7 +88,7 @@ class GiftShopMyGiftsWidget extends StatelessWidget {
                         icon: Icons.diamond_rounded,
                         color: const Color(0xFF38BDF8),
                         // PLACEHOLDER: 10 TON / 10 GRAM demo
-                        value: '${inventory.tonBalance.toStringAsFixed(1)} TON',
+                        value: '${inventory.gramBalance.toStringAsFixed(1)} TON',
                         label: 'TON / GRAM',
                       ),
                     ),

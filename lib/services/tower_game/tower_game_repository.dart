@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../models/tower_game/tower_game_models.dart';
 
 class TowerGameRepository {
-  double tonBalance = 10.0; // Placeholder demo balance
+  double gramBalance = 10.0; // Placeholder demo balance
   int starsBalance = 100; // Placeholder demo balance
 
   static const int rows = 7;
@@ -44,17 +45,17 @@ class TowerGameRepository {
     return digest.toString();
   }
 
-  void deductBalance(TowerCurrency currency, double amount) {
-    if (currency == TowerCurrency.ton) {
-      tonBalance = max(0.0, tonBalance - amount);
+  void deductBalance(Currency currency, double amount) {
+    if (currency == Currency.gram) {
+      gramBalance = max(0.0, gramBalance - amount);
     } else {
       starsBalance = max(0, starsBalance - amount.toInt());
     }
   }
 
-  void creditBalance(TowerCurrency currency, double amount) {
-    if (currency == TowerCurrency.ton) {
-      tonBalance += amount;
+  void creditBalance(Currency currency, double amount) {
+    if (currency == Currency.gram) {
+      gramBalance += amount;
     } else {
       starsBalance += amount.toInt();
     }

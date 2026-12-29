@@ -72,7 +72,7 @@ class TerritoryGameViewModel extends ChangeNotifier {
   int _nextWallHitIndex = 0;
   double? _stopTimestampMs;
 
-  double get userTonBalance => _repository.userTonBalance;
+  double get usergramBalance => _repository.usergramBalance;
   int get userStarsBalance => _repository.userStarsBalance;
   List<RoundHistoryRecord> get historyRecords => _repository.historyRecords;
 
@@ -161,7 +161,7 @@ class TerritoryGameViewModel extends ChangeNotifier {
     );
 
     final updatedBets = List<PlayerBet>.from(_roundState.bets)..add(npcBet);
-    final addTon = npcBet.currency == 'ton' ? npcBet.amount : 0.0;
+    final addTon = npcBet.currency == '💎' ? npcBet.amount : 0.0;
     final addStars = npcBet.currency == 'stars' ? npcBet.amount.toInt() : 0;
 
     _roundState = _roundState.copyWith(
@@ -191,7 +191,7 @@ class TerritoryGameViewModel extends ChangeNotifier {
     if (existingIndex >= 0) {
       final existing = updatedBets[existingIndex];
       final newAmt = existing.amount + amount;
-      final newWeight = currency == 'ton' ? newAmt * 10.0 : newAmt / 10.0;
+      final newWeight = currency == '💎' ? newAmt * 10.0 : newAmt / 10.0;
       updatedBets[existingIndex] = existing.copyWith(
         amount: newAmt,
         totalBet: newWeight,
@@ -205,14 +205,14 @@ class TerritoryGameViewModel extends ChangeNotifier {
         color: kVibrantTerritoryColors[updatedBets.length % kVibrantTerritoryColors.length],
         currency: currency,
         amount: amount,
-        totalBet: currency == 'ton' ? amount * 10.0 : amount / 10.0,
+        totalBet: currency == '💎' ? amount * 10.0 : amount / 10.0,
         // PLACEHOLDER: demo user bet
         isPlaceholder: true,
       );
       updatedBets.add(userBet);
     }
 
-    final addTon = currency == 'ton' ? amount : 0.0;
+    final addTon = currency == '💎' ? amount : 0.0;
     final addStars = currency == 'stars' ? amount.toInt() : 0;
 
     _roundState = _roundState.copyWith(

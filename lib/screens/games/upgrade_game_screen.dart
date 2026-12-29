@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
+import 'package:terna/providers/inventory/user_inventory.dart';
 import '../../features/upgrade_game/view_models/upgrade_game_view_model.dart';
 import '../../models/upgrade_game/upgrade_game_models.dart';
 import '../../services/haptic.dart';
@@ -13,36 +17,45 @@ import '../../widgets/upgrade_game/upgrade_wheel_widget.dart';
 
 /// Full Upgrade Game Screen ported from UpgradeGame.tsx.
 /// Adapts responsively across mobile, web, and desktop windows.
-class UpgradeGameScreen extends StatefulWidget {
+class UpgradeGameScreen extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
-
-  const UpgradeGameScreen({
-    super.key,
-    this.onBack,
-  });
+  const UpgradeGameScreen({super.key, this.onBack});
 
   @override
-  State<UpgradeGameScreen> createState() => _UpgradeGameScreenState();
+  ConsumerState<UpgradeGameScreen> createState() => _UpgradeGameScreenState();
 }
 
-class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTickerProviderStateMixin {
-  late final UpgradeGameViewModel _viewModel;
+class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
+    with SingleTickerProviderStateMixin {
+  UpgradeGameViewModel? _viewModel;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initViewModel());
+  }
+
+  void _initViewModel() {
+    final inventoryAsync = ref.read(userInventoryProvider);
+    final inventory = inventoryAsync.value ?? const UserInventory();
+
     _viewModel = UpgradeGameViewModel(
       repository: UpgradeGiftsRepository(),
       vsync: this,
+      inventory: inventory,
+      onInventoryChanged: (updated) {
+        ref.read(userInventoryProvider.notifier).setInventory(updated);
+      },
     );
-    _viewModel.initialize();
+    _viewModel!.initialize();
+    setState(() {});
   }
-
   @override
   void dispose() {
-    _viewModel.dispose();
+    _viewModel?.dispose();
     super.dispose();
   }
+
 
   void _handleBack() {
     // HapticFeedbackService.tap();
@@ -55,6 +68,14 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
+    // Also watch so the header updates if inventory changes from elsewhere
+    final inventoryAsync = ref.watch(userInventoryProvider);
+
+    if (_viewModel! == null || inventoryAsync.isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     return Scaffold(
       backgroundColor: const Color(0xFF090B11),
       body: SafeArea(
@@ -69,9 +90,9 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
               child: SizedBox(
                 width: contentWidth,
                 child: ListenableBuilder(
-                  listenable: _viewModel,
+                  listenable: _viewModel!,
                   builder: (context, _) {
-                    if (_viewModel.isLoading) {
+                    if (_viewModel!.isLoading) {
                       return const Center(
                         child: CircularProgressIndicator(
                           valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFA3E635)),
@@ -92,10 +113,10 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
 
                           // 2. Interactive Wheel Area
                           UpgradeWheelWidget(
-                            viewModel: _viewModel,
+                            viewModel: _viewModel!,
                             size: wheelDiameter,
                             onOpenTargetPicker: () {
-                              TargetGiftPickerModal.show(context, _viewModel);
+                              TargetGiftPickerModal.show(context, _viewModel!);
                             },
                           ),
 
@@ -106,18 +127,18 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
                             children: [
                               Expanded(
                                 child: BetSummaryCard(
-                                  viewModel: _viewModel,
+                                  viewModel: _viewModel!,
                                   onTap: () {
-                                    AssetSelectorModal.show(context, _viewModel);
+                                    AssetSelectorModal.show(context, _viewModel!);
                                   },
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: TargetGiftCard(
-                                  viewModel: _viewModel,
+                                  viewModel: _viewModel!,
                                   onTap: () {
-                                    TargetGiftPickerModal.show(context, _viewModel);
+                                    TargetGiftPickerModal.show(context, _viewModel!);
                                   },
                                 ),
                               ),
@@ -125,7 +146,7 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
                           ),
 
                           // 4. Target Multiplier Constraint Warning
-                          if (!_viewModel.isValidTarget && _viewModel.totalBetValue > 0)
+                          if (!_viewModel!.isValidTarget && _viewModel!.totalBetValue > 0)
                             Padding(
                               padding: const EdgeInsets.only(top: 8.0),
                               child: Container(
@@ -138,7 +159,7 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
                                   ),
                                 ),
                                 child: Text(
-                                  'Target must be at least ${_viewModel.minMultiplier}x your bet value (currently ${_viewModel.targetRatio}x). Choose a higher target or reduce bet.',
+                                  'Target must be at least ${_viewModel!.minMultiplier}x your bet value (currently ${_viewModel!.targetRatio}x). Choose a higher target or reduce bet.',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     color: Color(0xFFFCD34D),
@@ -152,11 +173,11 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
                           const SizedBox(height: 12),
 
                           // 5. Action Row: Spin button & Demo button
-                          UpgradeActionButtons(viewModel: _viewModel),
+                          UpgradeActionButtons(viewModel: _viewModel!),
 
                           // 6. Outcome Reveal Banner
-                          if (_viewModel.lastResult != null)
-                            SpinOutcomeBanner(result: _viewModel.lastResult!),
+                          if (_viewModel!.lastResult != null)
+                            SpinOutcomeBanner(result: _viewModel!.lastResult!),
 
                           const SizedBox(height: 24),
                         ],
@@ -173,10 +194,10 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
   }
 
   Widget _buildTopHeader() {
-    final isTon = _viewModel.currency == UpgradeCurrency.ton;
+    final isTon = _viewModel!.currency == Currency.gram;
     final currentBal = isTon
-        ? _viewModel.inventory.tonBalance.toStringAsFixed(2)
-        : _viewModel.inventory.starsBalance.toString();
+        ? _viewModel!.inventory.gramBalance.toStringAsFixed(2)
+        : _viewModel!.inventory.starsBalance.toString();
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -185,7 +206,7 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
         Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: _viewModel.isSpinning ? null : _handleBack,
+            onTap: _viewModel!.isSpinning ? null : _handleBack,
             borderRadius: BorderRadius.circular(12),
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -211,12 +232,12 @@ class _UpgradeGameScreenState extends State<UpgradeGameScreen> with SingleTicker
         Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: _viewModel.isSpinning
+            onTap: _viewModel!.isSpinning
                 ? null
                 : () {
                     // HapticFeedbackService.tap();
-                    _viewModel.setCurrency(
-                      isTon ? UpgradeCurrency.stars : UpgradeCurrency.ton,
+                    _viewModel!.setCurrency(
+                      isTon ? Currency.stars : Currency.gram,
                     );
                   },
             borderRadius: BorderRadius.circular(20),

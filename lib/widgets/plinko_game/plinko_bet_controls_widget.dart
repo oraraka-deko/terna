@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/plinko_game/view_models/plinko_game_view_model.dart';
 import '../../models/plinko_game/plinko_models.dart';
 
@@ -31,7 +32,7 @@ class _PlinkoBetControlsWidgetState extends State<PlinkoBetControlsWidget> {
     super.didUpdateWidget(oldWidget);
     final currentTextVal = double.tryParse(_controller.text);
     if (currentTextVal != widget.viewModel.betAmount) {
-      _controller.text = widget.viewModel.currency == PlinkoCurrency.ton
+      _controller.text = widget.viewModel.currency == Currency.gram
           ? widget.viewModel.betAmount.toStringAsFixed(2)
           : widget.viewModel.betAmount.toInt().toString();
     }
@@ -46,9 +47,9 @@ class _PlinkoBetControlsWidgetState extends State<PlinkoBetControlsWidget> {
   @override
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
-    final isTon = vm.currency == PlinkoCurrency.ton;
+    final isTon = vm.currency == Currency.gram;
     final balanceStr = isTon
-        ? '${vm.tonBalance.toStringAsFixed(3)} TON'
+        ? '${vm.gramBalance.toStringAsFixed(3)} TON'
         : '${vm.starsBalance} ⭐';
 
     return Container(
@@ -132,7 +133,7 @@ class _PlinkoBetControlsWidgetState extends State<PlinkoBetControlsWidget> {
                   ),
                 ),
                 Text(
-                  isTon ? 'TON' : '⭐',
+                  isTon ? '💎' : '⭐',
                   style: const TextStyle(
                     color: Colors.white38,
                     fontSize: 11,

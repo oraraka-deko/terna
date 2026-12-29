@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/gifts/gift_item.dart';
 import '../../models/gift_shop/gift_shop_models.dart';
 import '../upgrade_game/gift_visual_widget.dart';
 
 /// Modal dialog showing full 3D animated preview of a gift, its attributes, and buy options.
 class GiftShopDetailsModal extends StatelessWidget {
-  final GiftShopItem item;
-  final GiftShopCurrency currentCurrency;
-  final ValueChanged<GiftShopItem> onBuy;
+  final GiftItem item;
+  final Currency currentCurrency;
+  final ValueChanged<GiftItem> onBuy;
 
   const GiftShopDetailsModal({
     super.key,
@@ -155,7 +157,7 @@ class GiftShopDetailsModal extends StatelessWidget {
                           Row(
                             children: [
                               Text(
-                                currentCurrency == GiftShopCurrency.stars
+                                currentCurrency == Currency.stars
                                     ? '${item.priceStars} Stars'
                                     : '${item.priceGram.toStringAsFixed(2)} GRAM',
                                 style: const TextStyle(
@@ -166,10 +168,10 @@ class GiftShopDetailsModal extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Icon(
-                                currentCurrency == GiftShopCurrency.stars
+                                currentCurrency == Currency.stars
                                     ? Icons.star_rounded
                                     : Icons.diamond_rounded,
-                                color: currentCurrency == GiftShopCurrency.stars
+                                color: currentCurrency == Currency.stars
                                     ? const Color(0xFFFBBF24)
                                     : const Color(0xFF38BDF8),
                                 size: 18,
@@ -196,7 +198,7 @@ class GiftShopDetailsModal extends StatelessWidget {
                           elevation: 4,
                         ),
                         child: Text(
-                          'Buy with ${currentCurrency == GiftShopCurrency.stars ? "Stars" : "GRAM"}',
+                          'Buy with ${currentCurrency == Currency.stars ? "Stars" : "GRAM"}',
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,

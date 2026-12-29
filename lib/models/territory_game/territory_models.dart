@@ -58,7 +58,7 @@ class PlayerBet {
   final String? firstName;
   final String avatar;
   final Color color;
-  final String currency; // 'ton' or 'stars'
+  final String currency; // '💎' or 'stars'
   final double amount;
   final double totalBet; // normalized bet weight
   final double winProbability;

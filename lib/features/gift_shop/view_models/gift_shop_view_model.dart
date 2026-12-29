@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/gifts/gift_item.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 import '../../../models/gift_shop/gift_shop_models.dart';
 import '../../../services/gift_shop/gift_shop_repository.dart';
 import '../../../services/gift_shop/gift_shop_audio_service.dart';
@@ -10,8 +13,8 @@ class GiftShopViewModel extends ChangeNotifier {
   bool _isLoading = true;
   bool get isLoading => _isLoading;
 
-  List<GiftShopItem> _catalog = [];
-  List<GiftShopItem> get catalog => _catalog;
+  List<GiftItem> _catalog = [];
+  List<GiftItem> get catalog => _catalog;
 
   List<GiftCollection> _collections = [];
   List<GiftCollection> get collections => _collections;
@@ -19,13 +22,11 @@ class GiftShopViewModel extends ChangeNotifier {
   GiftShopFilterState _filterState = const GiftShopFilterState();
   GiftShopFilterState get filterState => _filterState;
 
-  GiftShopUserInventory _userInventory = const GiftShopUserInventory(
-    starsBalance: 100, // PLACEHOLDER: 100 Stars demo
-    tonBalance: 10.0, // PLACEHOLDER: 10 TON demo
-    gramBalance: 10.0, // PLACEHOLDER: 10 GRAM demo
-    isPlaceholder: true, // PLACEHOLDER
+  UserInventory _userInventory = const UserInventory(
+    starsBalance: 0,
+    gramBalance: 0.00,
   );
-  GiftShopUserInventory get userInventory => _userInventory;
+  UserInventory get userInventory => _userInventory;
 
   int _selectedBottomNavIndex = 1; // 1 = Store
   int get selectedBottomNavIndex => _selectedBottomNavIndex;
@@ -51,8 +52,8 @@ class GiftShopViewModel extends ChangeNotifier {
   }
 
   /// Filtered items computed based on search query, category, collection, and sort
-  List<GiftShopItem> get filteredItems {
-    var items = List<GiftShopItem>.from(_catalog);
+  List<GiftItem> get filteredItems {
+    var items = List<GiftItem>.from(_catalog);
 
     // Filter by Category
     switch (_filterState.category) {
@@ -98,12 +99,12 @@ class GiftShopViewModel extends ChangeNotifier {
     // Sort items
     switch (_filterState.sortBy) {
       case GiftShopSortBy.priceAsc:
-        items.sort((a, b) => _filterState.currency == GiftShopCurrency.stars
+        items.sort((a, b) => _filterState.currency == Currency.stars
             ? a.priceStars.compareTo(b.priceStars)
             : a.priceGram.compareTo(b.priceGram));
         break;
       case GiftShopSortBy.priceDesc:
-        items.sort((a, b) => _filterState.currency == GiftShopCurrency.stars
+        items.sort((a, b) => _filterState.currency == Currency.stars
             ? b.priceStars.compareTo(a.priceStars)
             : b.priceGram.compareTo(a.priceGram));
         break;
@@ -119,7 +120,7 @@ class GiftShopViewModel extends ChangeNotifier {
   }
 
   /// Toggle Currency Mode between Stars and GRAM
-  void setCurrency(GiftShopCurrency currency) {
+  void setCurrency(Currency currency) {
     if (_filterState.currency == currency) return;
     GiftShopAudioService.playTap();
     _filterState = _filterState.copyWith(currency: currency);
@@ -191,12 +192,12 @@ class GiftShopViewModel extends ChangeNotifier {
   }
 
   /// Purchase gift item simulation
-  bool purchaseGift(GiftShopItem item) {
-    if (_filterState.currency == GiftShopCurrency.stars) {
+  bool purchaseGift(GiftItem item) {
+    if (_filterState.currency == Currency.stars) {
       if (_userInventory.starsBalance < item.priceStars) {
         return false;
       }
-      final updatedOwned = List<GiftShopItem>.from(_userInventory.ownedGifts)..add(item);
+      final updatedOwned = List<GiftItem>.from(_userInventory.ownedGifts)..add(item);
       _userInventory = _userInventory.copyWith(
         starsBalance: _userInventory.starsBalance - item.priceStars,
         ownedGifts: updatedOwned,
@@ -205,7 +206,7 @@ class GiftShopViewModel extends ChangeNotifier {
       if (_userInventory.gramBalance < item.priceGram) {
         return false;
       }
-      final updatedOwned = List<GiftShopItem>.from(_userInventory.ownedGifts)..add(item);
+      final updatedOwned = List<GiftItem>.from(_userInventory.ownedGifts)..add(item);
       _userInventory = _userInventory.copyWith(
         gramBalance: double.parse((_userInventory.gramBalance - item.priceGram).toStringAsFixed(2)),
         ownedGifts: updatedOwned,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:terna/main.dart';
+import 'package:terna/models/assets_type.dart';
 
 enum BoardSize {
   threeByThree(3, 9, 'assets/mines_bomb_game/just_board/slice_01.png'),
@@ -14,7 +15,6 @@ enum BoardSize {
   const BoardSize(this.dimension, this.totalTiles, this.boardAsset);
 }
 
-enum BetCurrency { ton, stars }
 
 enum GamePhase { idle, playing, cashedOut, exploded }
 
@@ -28,9 +28,9 @@ class MinesArenaGameScreen extends StatefulWidget {
 class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
     with TickerProviderStateMixin {
   // Game Setup & Balance
-  double _tonBalance = 10.00;
+  double _gramBalance = 10.00;
   int _starsBalance = 500;
-  BetCurrency _selectedCurrency = BetCurrency.ton;
+  Currency _selectedCurrency = Currency.gram;
   double _betAmountTon = 0.1;
   int _betAmountStars = 10;
 
@@ -95,7 +95,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
   double get _nextMultiplier => _calculateMultiplier(_safeGemsFound + 1);
 
   double get _currentPayout {
-    if (_selectedCurrency == BetCurrency.ton) {
+    if (_selectedCurrency == Currency.gram) {
       return (_betAmountTon * _currentMultiplier);
     } else {
       return (_betAmountStars * _currentMultiplier);
@@ -103,7 +103,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
   }
 
   double get _nextPayout {
-    if (_selectedCurrency == BetCurrency.ton) {
+    if (_selectedCurrency == Currency.gram) {
       return (_betAmountTon * _nextMultiplier);
     } else {
       return (_betAmountStars * _nextMultiplier);
@@ -127,13 +127,13 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
 
   void _startMatch() {
     // Check balance
-    if (_selectedCurrency == BetCurrency.ton) {
-      if (_tonBalance < _betAmountTon) {
+    if (_selectedCurrency == Currency.gram) {
+      if (_gramBalance < _betAmountTon) {
         _showToast('Insufficient TON balance!');
         return;
       }
       setState(() {
-        _tonBalance -= _betAmountTon;
+        _gramBalance -= _betAmountTon;
       });
     } else {
       if (_starsBalance < _betAmountStars) {
@@ -231,8 +231,8 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
     _gameTimer?.cancel();
 
     final winAmount = _currentPayout;
-    if (_selectedCurrency == BetCurrency.ton) {
-      _tonBalance += winAmount;
+    if (_selectedCurrency == Currency.gram) {
+      _gramBalance += winAmount;
     } else {
       _starsBalance += winAmount.round();
     }
@@ -258,7 +258,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
     showDialog(
       context: context,
       builder: (ctx) {
-        final currencySymbol = _selectedCurrency == BetCurrency.ton ? 'TON' : 'Stars';
+        final currencySymbol = _selectedCurrency == Currency.gram ? '💎' : '⭐';
         return AlertDialog(
           backgroundColor: const Color(0xFF161F33),
           shape: RoundedRectangleBorder(
@@ -301,7 +301,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
               ),
               const SizedBox(height: 6),
               Text(
-                '+${_selectedCurrency == BetCurrency.ton ? amount.toStringAsFixed(3) : amount.round()} $currencySymbol',
+                '+${_selectedCurrency == Currency.gram ? amount.toStringAsFixed(3) : amount.round()} $currencySymbol',
                 style: const TextStyle(
                   color: Color(0xFF00E676),
                   fontSize: 20,
@@ -346,7 +346,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
 
   @override
   Widget build(BuildContext context) {
-    final currencyName = _selectedCurrency == BetCurrency.ton ? 'TON' : 'Stars';
+    final currencyName = _selectedCurrency == Currency.gram ? '💎' : '⭐';
 
     return Scaffold(
       backgroundColor: const Color(0xFF070B14), // Deep Space Casino Navy
@@ -502,8 +502,8 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
 
   // Multiplier / Payout Card
   Widget _buildMultiplierBanner() {
-    final currencyName = _selectedCurrency == BetCurrency.ton ? 'TON' : 'Stars';
-    final payoutStr = _selectedCurrency == BetCurrency.ton
+    final currencyName = _selectedCurrency == Currency.gram ? '💎' : '⭐';
+    final payoutStr = _selectedCurrency == Currency.gram
         ? _nextPayout.toStringAsFixed(3)
         : _nextPayout.round().toString();
 
@@ -989,7 +989,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Avail: ${_selectedCurrency == BetCurrency.ton ? "💎 ${_tonBalance.toStringAsFixed(2)} TON" : "★ $_starsBalance Stars"}',
+                    'Avail: ${_selectedCurrency == Currency.gram ? "💎 ${_gramBalance.toStringAsFixed(2)}" : "⭐ $_starsBalance Stars"}',
                     style: const TextStyle(
                       color: Color(0xFF7A889B),
                       fontSize: 11,
@@ -1001,14 +1001,14 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
               Row(
                 children: [
                   _buildCurrencyPill(
-                    label: 'TON',
+                    label: '💎',
                     icon: '💎',
-                    isSelected: _selectedCurrency == BetCurrency.ton,
+                    isSelected: _selectedCurrency == Currency.gram,
                     onTap: isPlaying
                         ? null
                         : () {
                             setState(() {
-                              _selectedCurrency = BetCurrency.ton;
+                              _selectedCurrency = Currency.gram;
                             });
                           },
                   ),
@@ -1016,12 +1016,12 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
                   _buildCurrencyPill(
                     label: 'Stars',
                     icon: '★',
-                    isSelected: _selectedCurrency == BetCurrency.stars,
+                    isSelected: _selectedCurrency == Currency.stars,
                     onTap: isPlaying
                         ? null
                         : () {
                             setState(() {
-                              _selectedCurrency = BetCurrency.stars;
+                              _selectedCurrency = Currency.stars;
                             });
                           },
                   ),
@@ -1054,7 +1054,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
                 Row(
                   children: [
                     Text(
-                      _selectedCurrency == BetCurrency.ton
+                      _selectedCurrency == Currency.gram
                           ? _betAmountTon.toStringAsFixed(2)
                           : '$_betAmountStars',
                       style: const TextStyle(
@@ -1089,8 +1089,8 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
                     ? null
                     : () {
                         setState(() {
-                          if (_selectedCurrency == BetCurrency.ton) {
-                            _betAmountTon = (_betAmountTon + 0.1).clamp(0.01, _tonBalance);
+                          if (_selectedCurrency == Currency.gram) {
+                            _betAmountTon = (_betAmountTon + 0.1).clamp(0.01, _gramBalance);
                           } else {
                             _betAmountStars = (_betAmountStars + 5).clamp(1, _starsBalance);
                           }
@@ -1104,8 +1104,8 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
                     ? null
                     : () {
                         setState(() {
-                          if (_selectedCurrency == BetCurrency.ton) {
-                            _betAmountTon = (_betAmountTon + 0.2).clamp(0.01, _tonBalance);
+                          if (_selectedCurrency == Currency.gram) {
+                            _betAmountTon = (_betAmountTon + 0.2).clamp(0.01, _gramBalance);
                           } else {
                             _betAmountStars = (_betAmountStars + 10).clamp(1, _starsBalance);
                           }
@@ -1119,8 +1119,8 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
                     ? null
                     : () {
                         setState(() {
-                          if (_selectedCurrency == BetCurrency.ton) {
-                            _betAmountTon = (_betAmountTon + 0.5).clamp(0.01, _tonBalance);
+                          if (_selectedCurrency == Currency.gram) {
+                            _betAmountTon = (_betAmountTon + 0.5).clamp(0.01, _gramBalance);
                           } else {
                             _betAmountStars = (_betAmountStars + 25).clamp(1, _starsBalance);
                           }
@@ -1134,8 +1134,8 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
                     ? null
                     : () {
                         setState(() {
-                          if (_selectedCurrency == BetCurrency.ton) {
-                            _betAmountTon = _tonBalance > 0 ? _tonBalance : 0.1;
+                          if (_selectedCurrency == Currency.gram) {
+                            _betAmountTon = _gramBalance > 0 ? _gramBalance : 0.1;
                           } else {
                             _betAmountStars = _starsBalance > 0 ? _starsBalance : 10;
                           }
@@ -1150,7 +1150,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
                     ? null
                     : () {
                         setState(() {
-                          if (_selectedCurrency == BetCurrency.ton) {
+                          if (_selectedCurrency == Currency.gram) {
                             _betAmountTon = 0.1;
                           } else {
                             _betAmountStars = 10;
@@ -1284,7 +1284,7 @@ class _MinesArenaGameScreenState extends State<MinesArenaGameScreen>
 
   // Stake Valuation Footer
   Widget _buildStakeValuation() {
-    final double usdVal = _selectedCurrency == BetCurrency.ton
+    final double usdVal = _selectedCurrency == Currency.gram
         ? _betAmountTon * 1.20
         : _betAmountStars * 0.02;
 

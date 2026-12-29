@@ -1,5 +1,7 @@
 
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:terna/providers/inventory/user_inventory.dart';
 import 'package:terna/screens/app_drawer_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
@@ -65,12 +67,12 @@ Future<void> main()async {
 
 }
 
-class LauncherApp extends StatelessWidget {
+class LauncherApp extends ConsumerWidget {
   const LauncherApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
- 
+  Widget build(BuildContext context, WidgetRef ref) {
+ ref.watch(userInventoryProvider);
     return  MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ThemeData.dark().copyWith(

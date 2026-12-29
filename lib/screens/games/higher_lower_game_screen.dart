@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/higher_lower/view_models/higher_lower_view_model.dart';
 import '../../models/higher_lower/higher_lower_models.dart';
 import '../../widgets/higher_lower/higher_lower_header_widget.dart';
@@ -40,7 +41,7 @@ class _HigherLowerGameScreenState extends State<HigherLowerGameScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Insufficient ${_viewModel.currency == HigherLowerCurrency.stars ? "Stars" : "TON"} balance!',
+            'Insufficient ${_viewModel.currency == Currency.stars ? "Stars" : "TON"} balance!',
           ),
           backgroundColor: const Color(0xFF7F1D1D),
           duration: const Duration(seconds: 2),
@@ -158,9 +159,9 @@ class _HigherLowerGameScreenState extends State<HigherLowerGameScreen> {
                           onPlayAgain: _viewModel.playAgain,
                           onSwitchWallet: () {
                             _viewModel.setCurrency(
-                              _viewModel.currency == HigherLowerCurrency.stars
-                                  ? HigherLowerCurrency.ton
-                                  : HigherLowerCurrency.stars,
+                              _viewModel.currency == Currency.stars
+                                  ? Currency.gram
+                                  : Currency.stars,
                             );
                           },
                         ),

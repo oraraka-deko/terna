@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/plinko_game/view_models/plinko_game_view_model.dart';
 import '../../models/plinko_game/plinko_models.dart';
 import 'plinko_board_painter.dart';
@@ -14,7 +15,7 @@ class PlinkoBoardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = viewModel.currency == PlinkoCurrency.ton ? 'TON' : '⭐';
+    final currencySymbol = viewModel.currency == Currency.gram ? '💎' : '⭐';
 
     return AspectRatio(
       aspectRatio: 380.0 / 470.0,

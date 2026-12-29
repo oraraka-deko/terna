@@ -4,7 +4,7 @@ library;
 
 /// User state returned by GET /api/v1/user/state
 class UserStateResponse {
-  final double tonBalance;
+  final double gramBalance;
   final int starsBalance;
   final String serverSeedHash;
   final String clientSeed;
@@ -12,7 +12,7 @@ class UserStateResponse {
   final List<UserGiftItem> gifts;
 
   const UserStateResponse({
-    required this.tonBalance,
+    required this.gramBalance,
     required this.starsBalance,
     required this.serverSeedHash,
     required this.clientSeed,
@@ -22,7 +22,7 @@ class UserStateResponse {
 
   factory UserStateResponse.fromJson(Map<String, dynamic> json) {
     return UserStateResponse(
-      tonBalance: (json['tonBalance'] as num?)?.toDouble() ?? 0.0,
+      gramBalance: (json['gramBalance'] as num?)?.toDouble() ?? 0.0,
       starsBalance: (json['starsBalance'] as num?)?.toInt() ?? 0,
       serverSeedHash: json['serverSeedHash']?.toString() ?? '',
       clientSeed: json['clientSeed']?.toString() ?? '',
@@ -35,7 +35,7 @@ class UserStateResponse {
   }
 
   Map<String, dynamic> toJson() => {
-        'tonBalance': tonBalance,
+        'gramBalance': gramBalance,
         'starsBalance': starsBalance,
         'serverSeedHash': serverSeedHash,
         'clientSeed': clientSeed,
@@ -85,7 +85,7 @@ class PlinkoRollResult {
   final double payout;
   final String revealedServerSeed;
   final String nextServerSeedHash;
-  final double tonBalance;
+  final double gramBalance;
   final int starsBalance;
 
   const PlinkoRollResult({
@@ -95,7 +95,7 @@ class PlinkoRollResult {
     required this.payout,
     required this.revealedServerSeed,
     required this.nextServerSeedHash,
-    required this.tonBalance,
+    required this.gramBalance,
     required this.starsBalance,
   });
 
@@ -110,7 +110,7 @@ class PlinkoRollResult {
       payout: (json['payout'] as num?)?.toDouble() ?? 0.0,
       revealedServerSeed: json['revealedServerSeed']?.toString() ?? '',
       nextServerSeedHash: json['nextServerSeedHash']?.toString() ?? '',
-      tonBalance: (json['tonBalance'] as num?)?.toDouble() ?? 0.0,
+      gramBalance: (json['gramBalance'] as num?)?.toDouble() ?? 0.0,
       starsBalance: (json['starsBalance'] as num?)?.toInt() ?? 0,
     );
   }
@@ -125,7 +125,7 @@ class UpgradeWheelResult {
   final UserGiftItem? grantedGift;
   final String revealedServerSeed;
   final String nextServerSeedHash;
-  final double tonBalance;
+  final double gramBalance;
   final int starsBalance;
 
   const UpgradeWheelResult({
@@ -136,7 +136,7 @@ class UpgradeWheelResult {
     this.grantedGift,
     required this.revealedServerSeed,
     required this.nextServerSeedHash,
-    required this.tonBalance,
+    required this.gramBalance,
     required this.starsBalance,
   });
 
@@ -151,7 +151,7 @@ class UpgradeWheelResult {
           : null,
       revealedServerSeed: json['revealedServerSeed']?.toString() ?? '',
       nextServerSeedHash: json['nextServerSeedHash']?.toString() ?? '',
-      tonBalance: (json['tonBalance'] as num?)?.toDouble() ?? 0.0,
+      gramBalance: (json['gramBalance'] as num?)?.toDouble() ?? 0.0,
       starsBalance: (json['starsBalance'] as num?)?.toInt() ?? 0,
     );
   }
@@ -186,7 +186,7 @@ class TowerTilePickResult {
   final double? multiplier;
   final double? payout;
   final String? revealedServerSeed;
-  final double? tonBalance;
+  final double? gramBalance;
   final int? starsBalance;
 
   const TowerTilePickResult({
@@ -199,7 +199,7 @@ class TowerTilePickResult {
     this.multiplier,
     this.payout,
     this.revealedServerSeed,
-    this.tonBalance,
+    this.gramBalance,
     this.starsBalance,
   });
 
@@ -219,7 +219,7 @@ class TowerTilePickResult {
       multiplier: (json['multiplier'] as num?)?.toDouble(),
       payout: (json['payout'] as num?)?.toDouble(),
       revealedServerSeed: json['revealedServerSeed']?.toString(),
-      tonBalance: (json['tonBalance'] as num?)?.toDouble(),
+      gramBalance: (json['gramBalance'] as num?)?.toDouble(),
       starsBalance: (json['starsBalance'] as num?)?.toInt(),
     );
   }
@@ -232,7 +232,7 @@ class TowerCashoutResult {
   final double payout;
   final List<List<int>>? fullMatrix;
   final String revealedServerSeed;
-  final double tonBalance;
+  final double gramBalance;
   final int starsBalance;
 
   const TowerCashoutResult({
@@ -241,7 +241,7 @@ class TowerCashoutResult {
     required this.payout,
     this.fullMatrix,
     required this.revealedServerSeed,
-    required this.tonBalance,
+    required this.gramBalance,
     required this.starsBalance,
   });
 
@@ -254,7 +254,7 @@ class TowerCashoutResult {
           ?.map((r) => (r as List<dynamic>).map((c) => (c as num).toInt()).toList())
           .toList(),
       revealedServerSeed: json['revealedServerSeed']?.toString() ?? '',
-      tonBalance: (json['tonBalance'] as num?)?.toDouble() ?? 0.0,
+      gramBalance: (json['gramBalance'] as num?)?.toDouble() ?? 0.0,
       starsBalance: (json['starsBalance'] as num?)?.toInt() ?? 0,
     );
   }

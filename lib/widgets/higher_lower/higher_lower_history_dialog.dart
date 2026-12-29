@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../models/higher_lower/higher_lower_models.dart';
 import 'card_item_widget.dart';
 
@@ -124,7 +125,7 @@ class HigherLowerHistoryDialog extends StatelessWidget {
                     itemBuilder: (context, index) {
                       final item = history[index];
                       final isWon = item.isCashOut;
-                      final symbol = item.currency == HigherLowerCurrency.stars ? '⭐' : 'TON';
+                      final symbol = item.currency == Currency.stars ? '⭐' : '💎';
 
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

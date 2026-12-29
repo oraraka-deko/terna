@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/tower_game/view_models/tower_game_view_model.dart';
 import '../../models/tower_game/tower_game_models.dart';
 
@@ -13,7 +14,7 @@ class TowerActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = viewModel.currency == TowerCurrency.ton ? 'TON' : '⭐';
+    final currencySymbol = viewModel.currency == Currency.gram ? '💎' : '⭐';
 
     if (!viewModel.isPlaying) {
       return SizedBox(

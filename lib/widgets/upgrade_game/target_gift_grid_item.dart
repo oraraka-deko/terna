@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/upgrade_game/telegram_gift_model.dart';
+import 'package:terna/models/gifts/gift_item.dart';
 import 'gift_visual_widget.dart';
 
 /// Performance-optimized item in the Target Gift Picker grid:
@@ -7,7 +7,7 @@ import 'gift_visual_widget.dart';
 /// - Automatically plays animated .tgs Lottie when hovered with mouse, touched,
 ///   or if this gift is the active target.
 class TargetGiftGridItem extends StatefulWidget {
-  final TelegramGift gift;
+  final GiftItem gift;
   final bool isCurrentlyTarget;
   final String priceText;
   final VoidCallback onTap;

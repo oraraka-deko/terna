@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../features/upgrade_game/view_models/upgrade_game_view_model.dart';
 import '../../models/upgrade_game/upgrade_game_models.dart';
 import 'gift_visual_widget.dart';
@@ -16,7 +17,7 @@ class TargetGiftCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = viewModel.currency == UpgradeCurrency.ton ? '💎' : '⭐';
+    final currencySymbol = viewModel.currency == Currency.gram ? '💎' : '⭐';
     final target = viewModel.selectedTargetGift;
 
     return Material(
@@ -112,7 +113,7 @@ class TargetGiftCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    viewModel.currency == UpgradeCurrency.ton
+                    viewModel.currency == Currency.gram
                         ? viewModel.targetGiftValue.toStringAsFixed(2)
                         : viewModel.targetGiftValue.toInt().toString(),
                     style: const TextStyle(

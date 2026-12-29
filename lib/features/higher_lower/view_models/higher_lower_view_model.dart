@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../../models/higher_lower/higher_lower_models.dart';
 import '../../../services/higher_lower/higher_lower_odds_service.dart';
 import '../../../services/higher_lower/higher_lower_repository.dart';
@@ -13,8 +14,8 @@ class HigherLowerViewModel extends ChangeNotifier {
   HigherLowerRoundState _state = HigherLowerRoundState.idle;
   HigherLowerRoundState get state => _state;
 
-  HigherLowerCurrency _currency = HigherLowerCurrency.stars;
-  HigherLowerCurrency get currency => _currency;
+  Currency _currency = Currency.stars;
+  Currency get currency => _currency;
 
   double _betAmount = 1.0;
   double get betAmount => _betAmount;
@@ -44,7 +45,7 @@ class HigherLowerViewModel extends ChangeNotifier {
   HigherLowerRepository get repository => _repository;
 
   int get starsBalance => _repository.starsBalance;
-  double get tonBalance => _repository.tonBalance;
+  double get gramBalance => _repository.gramBalance;
 
   /// Multiplier for calling Higher on current card
   double get nextHigherMultiplier {
@@ -86,7 +87,7 @@ class HigherLowerViewModel extends ChangeNotifier {
 
   /// Potential payout for current round
   double get potentialPayout {
-    if (_currency == HigherLowerCurrency.stars) {
+    if (_currency == Currency.stars) {
       return (_betAmount * _currentMultiplier).roundToDouble();
     }
     return double.parse((_betAmount * _currentMultiplier).toStringAsFixed(3));
@@ -98,7 +99,7 @@ class HigherLowerViewModel extends ChangeNotifier {
   }
 
   /// Toggle currency between Stars and TON
-  void setCurrency(HigherLowerCurrency currency) {
+  void setCurrency(Currency currency) {
     if (_state != HigherLowerRoundState.idle &&
         _state != HigherLowerRoundState.wrong &&
         _state != HigherLowerRoundState.collected) {
@@ -106,20 +107,20 @@ class HigherLowerViewModel extends ChangeNotifier {
     }
     HigherLowerAudioService.playTap();
     _currency = currency;
-    _betAmount = currency == HigherLowerCurrency.stars ? 1.0 : 0.1;
+    _betAmount = currency == Currency.stars ? 1.0 : 0.1;
     notifyListeners();
   }
 
   /// Set exact bet amount
   void setBetAmount(double amount) {
-    _betAmount = max(currency == HigherLowerCurrency.stars ? 1.0 : 0.05, amount);
+    _betAmount = max(currency == Currency.stars ? 1.0 : 0.05, amount);
     notifyListeners();
   }
 
   /// Adjust bet by delta
   void adjustBet(double delta) {
     HigherLowerAudioService.playTap();
-    final minBet = currency == HigherLowerCurrency.stars ? 1.0 : 0.05;
+    final minBet = currency == Currency.stars ? 1.0 : 0.05;
     _betAmount = max(minBet, _betAmount + delta);
     notifyListeners();
   }
@@ -127,9 +128,9 @@ class HigherLowerViewModel extends ChangeNotifier {
   /// Multiply bet by factor (e.g. 2x, 0.5x)
   void multiplyBet(double factor) {
     HigherLowerAudioService.playTap();
-    final minBet = currency == HigherLowerCurrency.stars ? 1.0 : 0.05;
+    final minBet = currency == Currency.stars ? 1.0 : 0.05;
     _betAmount = max(minBet, _betAmount * factor);
-    if (currency == HigherLowerCurrency.stars) {
+    if (currency == Currency.stars) {
       _betAmount = _betAmount.roundToDouble();
     } else {
       _betAmount = double.parse(_betAmount.toStringAsFixed(2));

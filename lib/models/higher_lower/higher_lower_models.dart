@@ -1,15 +1,11 @@
+import 'package:terna/models/assets_type.dart';
+
 /// Suits for standard 52-card deck
 enum CardSuit {
   spades, // Pikes
   hearts, // Hearts
   diamonds, // Tiles
   clubs, // Clovers
-}
-
-/// Betting currency for Higher or Lower
-enum HigherLowerCurrency {
-  stars,
-  ton,
 }
 
 /// Prediction call type
@@ -159,7 +155,7 @@ class HigherLowerRoundHistory {
   final String roundId;
   final DateTime timestamp;
   final double betAmount;
-  final HigherLowerCurrency currency;
+  final Currency currency;
   final double finalMultiplier;
   final double payoutAmount;
   final int totalWins;

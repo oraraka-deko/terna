@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
+import 'package:terna/providers/inventory/user_inventory.dart';
 import '../../features/tower_game/view_models/tower_game_view_model.dart';
 import '../../services/haptic.dart';
 import '../../services/tower_game/tower_game_repository.dart';
@@ -9,34 +12,41 @@ import '../../widgets/tower_game/tower_header_bar.dart';
 import '../../widgets/tower_game/tower_outcome_banner.dart';
 import '../../widgets/tower_game/tower_provably_fair_footer.dart';
 
-/// Full Tower Climb Game Screen ported from TowerGame.tsx.
-/// Follows responsive layout and clean MVVM architecture.
-class TowerGameScreen extends StatefulWidget {
-  final VoidCallback? onBack;
+class TowerGameScreen extends ConsumerStatefulWidget {
+    final VoidCallback? onBack;
 
-  const TowerGameScreen({
-    super.key,
-    this.onBack,
-  });
+  const TowerGameScreen({super.key,this.onBack});
 
   @override
-  State<TowerGameScreen> createState() => _TowerGameScreenState();
+  ConsumerState<TowerGameScreen> createState() => _TowerGameScreenState();
 }
 
-class _TowerGameScreenState extends State<TowerGameScreen> {
-  late final TowerGameViewModel _viewModel;
+class _TowerGameScreenState extends ConsumerState<TowerGameScreen> {
+  TowerGameViewModel? _viewModel;
 
   @override
   void initState() {
     super.initState();
-    _viewModel = TowerGameViewModel(
-      repository: TowerGameRepository(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _init());
   }
 
+  void _init() {
+    final inv = ref.read(userInventoryProvider).value ?? const UserInventory();
+
+    _viewModel = TowerGameViewModel(
+      repository: TowerGameRepository(),
+      inventory: inv,
+      onInventoryChanged: (updated) {
+        ref.read(userInventoryProvider.notifier).setInventory(updated);
+      },
+    );
+    setState(() {});
+  }
+
+  
   @override
   void dispose() {
-    _viewModel.dispose();
+    _viewModel!.dispose();
     super.dispose();
   }
 
@@ -63,7 +73,7 @@ class _TowerGameScreenState extends State<TowerGameScreen> {
               child: SizedBox(
                 width: contentWidth,
                 child: ListenableBuilder(
-                  listenable: _viewModel,
+                  listenable: _viewModel!,
                   builder: (context, _) {
                     return SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
@@ -73,37 +83,37 @@ class _TowerGameScreenState extends State<TowerGameScreen> {
                         children: [
                           // 1. Top Header Bar
                           TowerHeaderBar(
-                            viewModel: _viewModel,
+                            viewModel: _viewModel!,
                             onBack: _handleBack,
                           ),
 
                           const SizedBox(height: 10),
 
                           // 2. Outcome / Win Alert Banner
-                          if (_viewModel.lastOutcome != null) ...[
-                            TowerOutcomeBanner(outcome: _viewModel.lastOutcome!),
+                          if (_viewModel!.lastOutcome != null) ...[
+                            TowerOutcomeBanner(outcome: _viewModel!.lastOutcome!),
                             const SizedBox(height: 10),
                           ],
 
                           // 3. 7-Tier Tower Climb Board
-                          TowerBoardWidget(viewModel: _viewModel),
+                          TowerBoardWidget(viewModel: _viewModel!),
 
                           const SizedBox(height: 10),
 
                           // 4. Primary Play or Cash Out Button
-                          TowerActionButton(viewModel: _viewModel),
+                          TowerActionButton(viewModel: _viewModel!),
 
                           const SizedBox(height: 10),
 
                           // 5. Controls Card (Difficulty, Currency, Chips, Bet adjustments)
-                          TowerControlsWidget(viewModel: _viewModel),
+                          TowerControlsWidget(viewModel: _viewModel!),
 
                           const SizedBox(height: 10),
 
                           // 6. Provably Fair Seed Footer
-                          if (_viewModel.serverSeedHash != null)
+                          if (_viewModel!.serverSeedHash != null)
                             TowerProvablyFairFooter(
-                              serverSeedHash: _viewModel.serverSeedHash!,
+                              serverSeedHash: _viewModel!.serverSeedHash!,
                             ),
 
                           const SizedBox(height: 20),

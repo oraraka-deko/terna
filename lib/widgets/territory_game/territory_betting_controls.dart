@@ -5,14 +5,14 @@ import 'package:terna/services/territory_game/territory_audio_service.dart';
 /// Betting controls for Territory Jackpot
 class TerritoryBettingControls extends StatefulWidget {
   final CurrentRoundState roundState;
-  final double userTonBalance;
+  final double usergramBalance;
   final int userStarsBalance;
   final Function(String currency, double amount) onPlaceBet;
 
   const TerritoryBettingControls({
     super.key,
     required this.roundState,
-    required this.userTonBalance,
+    required this.usergramBalance,
     required this.userStarsBalance,
     required this.onPlaceBet,
   });
@@ -22,7 +22,7 @@ class TerritoryBettingControls extends StatefulWidget {
 }
 
 class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
-  String _currency = 'ton'; // 'ton' or 'stars'
+  String _currency = '💎'; // '💎' or 'stars'
   double _tonAmount = 0.5;
   int _starsAmount = 25;
   late final TextEditingController _textController;
@@ -43,7 +43,7 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
     TerritoryAudioService.playClick();
     setState(() {
       _currency = curr;
-      if (curr == 'ton') {
+      if (curr == '💎') {
         _textController.text = _tonAmount.toString();
       } else {
         _textController.text = _starsAmount.toString();
@@ -54,7 +54,7 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
   void _addAmount(double delta) {
     TerritoryAudioService.playClick();
     setState(() {
-      if (_currency == 'ton') {
+      if (_currency == '💎') {
         _tonAmount = double.parse((_tonAmount + delta).clamp(0.1, 100.0).toStringAsFixed(2));
         _textController.text = _tonAmount.toString();
       } else {
@@ -66,7 +66,7 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
 
   void _handlePlaceBet() {
     if (!canBet) return;
-    final amount = _currency == 'ton' ? _tonAmount : _starsAmount.toDouble();
+    final amount = _currency == '💎' ? _tonAmount : _starsAmount.toDouble();
     widget.onPlaceBet(_currency, amount);
   }
 
@@ -75,8 +75,8 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
         !widget.roundState.isBettingClosed;
     if (!isOpen) return false;
 
-    if (_currency == 'ton') {
-      return _tonAmount >= 0.1 && widget.userTonBalance >= _tonAmount;
+    if (_currency == '💎') {
+      return _tonAmount >= 0.1 && widget.usergramBalance >= _tonAmount;
     } else {
       return _starsAmount >= 10 && widget.userStarsBalance >= _starsAmount;
     }
@@ -108,17 +108,17 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
                 child: Row(
                   children: [
                     GestureDetector(
-                      onTap: () => _switchCurrency('ton'),
+                      onTap: () => _switchCurrency('💎'),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: _currency == 'ton' ? const Color(0xFF2DD4BF) : Colors.transparent,
+                          color: _currency == '💎' ? const Color(0xFF2DD4BF) : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'TON',
+                          '💎',
                           style: TextStyle(
-                            color: _currency == 'ton' ? Colors.black : Colors.white.withValues(alpha: 0.6),
+                            color: _currency == '💎' ? Colors.black : Colors.white.withValues(alpha: 0.6),
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                           ),
@@ -156,11 +156,11 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
                   ),
                   Text(
-                    _currency == 'ton'
-                        ? '${widget.userTonBalance.toStringAsFixed(2)} TON'
+                    _currency == '💎'
+                        ? '${widget.usergramBalance.toStringAsFixed(2)} TON'
                         : '${widget.userStarsBalance} ⭐',
                     style: TextStyle(
-                      color: _currency == 'ton' ? const Color(0xFF2DD4BF) : const Color(0xFFFBBF24),
+                      color: _currency == '💎' ? const Color(0xFF2DD4BF) : const Color(0xFFFBBF24),
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
@@ -173,7 +173,7 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
 
           // 2. Quick Preset Chips
           Row(
-            children: _currency == 'ton'
+            children: _currency == '💎'
                 ? [
                     _buildChip('+0.1', () => _addAmount(0.1)),
                     const SizedBox(width: 6),
@@ -234,7 +234,7 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
                           onChanged: (val) {
                             final parsed = double.tryParse(val);
                             if (parsed != null) {
-                              if (_currency == 'ton') {
+                              if (_currency == '💎') {
                                 _tonAmount = parsed;
                               } else {
                                 _starsAmount = parsed.toInt();
@@ -245,7 +245,7 @@ class _TerritoryBettingControlsState extends State<TerritoryBettingControls> {
                         ),
                       ),
                       Text(
-                        _currency == 'ton' ? 'TON' : '⭐',
+                        _currency == '💎' ? '💎' : '⭐',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.5),
                           fontSize: 12,

@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:terna/models/upgrade_game/telegram_gift_model.dart';
+import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/gifts/gift_item.dart';
+import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/upgrade_game/upgrade_game_models.dart';
 import 'package:terna/services/haptic.dart';
 import 'package:terna/services/upgrade_game/upgrade_gifts_repository.dart';
@@ -11,27 +13,25 @@ import 'package:terna/services/upgrade_game/wheel_audio_service.dart';
 class UpgradeGameViewModel extends ChangeNotifier {
   final UpgradeGiftsRepository repository;
   final TickerProvider vsync;
+  final void Function(UserInventory) onInventoryChanged; // new
+
+  UserInventory inventory; // no longer a hardcoded default
 
   UpgradeGameViewModel({
     required this.repository,
     required this.vsync,
+    required this.inventory,
+    required this.onInventoryChanged,
   });
-
-  UpgradeCurrency currency = UpgradeCurrency.ton;
+  Currency currency = Currency.gram;
   bool isDemoMode = false;
   bool isSpinning = false;
   bool isLoading = true;
+///Should replaced with correct inventory
 
-  UpgradeUserInventory inventory = const UpgradeUserInventory(
-    tonBalance: 10.0,
-    starsBalance: 100,
-    gifts: [],
-    isPlaceholder: true,
-  );
-
-  List<TelegramGift> catalogGifts = [];
-  TelegramGift? selectedTargetGift;
-  List<TelegramGift> selectedInventoryGifts = [];
+  List<GiftItem> catalogGifts = [];
+  GiftItem? selectedTargetGift;
+  List<GiftItem> selectedInventoryGifts = [];
   double additionalTon = 0.0;
   int additionalStars = 0;
 
@@ -54,7 +54,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
 
     try {
       catalogGifts = await repository.loadCatalog();
-      inventory = await repository.loadInitialPlaceholderInventory();
+    //  final inventory = ref.watch(userInventoryProvider);
 
       if (catalogGifts.isNotEmpty) {
         // Default target gift: one with price_stars >= 100 or the first one
@@ -89,7 +89,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
       tonSum += starsToTon(gift.priceStars);
     }
 
-    if (currency == UpgradeCurrency.ton) {
+    if (currency == Currency.gram) {
       final extraTonFromStars = additionalStars > 0 ? starsToTon(additionalStars) : 0.0;
       return double.parse((tonSum + extraTonFromStars).toStringAsFixed(4));
     } else {
@@ -101,7 +101,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
   /// Target Gift Value in Active Currency
   double get targetGiftValue {
     if (selectedTargetGift == null) return 0.0;
-    if (currency == UpgradeCurrency.ton) {
+    if (currency == Currency.gram) {
       return starsToTon(selectedTargetGift!.priceStars);
     } else {
       return selectedTargetGift!.priceStars.toDouble();
@@ -130,7 +130,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
 
   // --- User Actions ---
 
-  void setCurrency(UpgradeCurrency newCurrency) {
+  void setCurrency(Currency newCurrency) {
     if (isSpinning) return;
     currency = newCurrency;
     notifyListeners();
@@ -142,19 +142,19 @@ class UpgradeGameViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSelectedTargetGift(TelegramGift gift) {
+  void setSelectedTargetGift(GiftItem gift) {
     if (isSpinning) return;
     selectedTargetGift = gift;
     notifyListeners();
   }
 
-  void toggleInventoryGift(TelegramGift gift) {
+  void toggleInventoryGift(GiftItem gift) {
     if (isSpinning) return;
-    final key = gift.instanceId;
-    final alreadySelected = selectedInventoryGifts.any((g) => g.instanceId == key);
+    final key = gift.giftId;
+    final alreadySelected = selectedInventoryGifts.any((g) => g.giftId == key);
 
     if (alreadySelected) {
-      selectedInventoryGifts.removeWhere((g) => g.instanceId == key);
+      selectedInventoryGifts.removeWhere((g) => g.giftId == key);
     } else {
       if (selectedInventoryGifts.length >= 4) {
         WheelAudioService.playLoss();
@@ -288,8 +288,8 @@ class UpgradeGameViewModel extends ChangeNotifier {
   void executeUpgrade() {
     if (isSpinning || totalBetValue <= 0 || !isValidTarget) return;
 
-    final currentBal = currency == UpgradeCurrency.ton ? inventory.tonBalance : inventory.starsBalance.toDouble();
-    final addedCur = currency == UpgradeCurrency.ton ? additionalTon : additionalStars.toDouble();
+    final currentBal = currency == Currency.gram ? inventory.gramBalance : inventory.starsBalance.toDouble();
+    final addedCur = currency == Currency.gram ? additionalTon : additionalStars.toDouble();
 
     if (!isDemoMode && addedCur > 0 && currentBal < addedCur) {
       WheelAudioService.playLoss();
@@ -371,7 +371,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
   void _finalizeUpgrade(bool won, double rollPercentile) {
     isSpinning = false;
 
-    final consumed = List<TelegramGift>.from(selectedInventoryGifts);
+    final consumed = List<GiftItem>.from(selectedInventoryGifts);
     final consumedTon = additionalTon;
     final consumedStars = additionalStars;
 
@@ -393,35 +393,31 @@ class UpgradeGameViewModel extends ChangeNotifier {
     //  HapticFeedbackService.error();
     }
 
-    if (!isDemoMode) {
-      // Deduct consumed items & balances
-      final consumedKeys = consumed.map((g) => g.instanceId).toSet();
-      final remainingGifts = inventory.gifts.where((g) => !consumedKeys.contains(g.instanceId)).toList();
+if (!isDemoMode) {
+      final consumedKeys = consumed.map((g) => g.giftId).toSet();
+      final remainingGifts =
+          inventory.ownedGifts.where((g) => !consumedKeys.contains(g.giftId)).toList();
 
       if (won && selectedTargetGift != null) {
-        remainingGifts.insert(
-          0,
-          selectedTargetGift!.copyWith(
-            instanceId: 'won_${DateTime.now().millisecondsSinceEpoch}_${selectedTargetGift!.giftId}',
-            isPlaceholder: true, // FLAG PLACEHOLDER
-          ),
-        );
+        remainingGifts.insert(0, selectedTargetGift!);
       }
 
       inventory = inventory.copyWith(
-        tonBalance: max(0.0, inventory.tonBalance - consumedTon),
+        gramBalance: max(0.0, inventory.gramBalance - consumedTon),
         starsBalance: max(0, inventory.starsBalance - consumedStars),
-        gifts: remainingGifts,
+        ownedGifts: remainingGifts,
       );
 
       selectedInventoryGifts.clear();
       additionalTon = 0.0;
       additionalStars = 0;
+
+      // Persist back to the shared store
+      onInventoryChanged(inventory);
     }
 
     notifyListeners();
   }
-
   @override
   void dispose() {
     _stopGliding();

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:terna/models/assets_type.dart';
 import '../../models/tower_game/tower_game_models.dart';
 
 /// Alert banner showing win / loss outcome.
@@ -12,8 +13,8 @@ class TowerOutcomeBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = outcome.currency == TowerCurrency.ton ? 'TON' : '⭐';
-    final amountFormatted = outcome.currency == TowerCurrency.ton
+    final currencySymbol = outcome.currency == Currency.gram ? '💎' : '⭐';
+    final amountFormatted = outcome.currency == Currency.gram
         ? outcome.amount.toStringAsFixed(2)
         : outcome.amount.toInt().toString();
 

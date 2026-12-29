@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../models/upgrade_game/telegram_gift_model.dart';
+import 'package:terna/models/gifts/gift_item.dart';
 import 'gift_visual_widget.dart';
 
 /// Interactive gallery view displaying user inventory gifts for bet selection.
 class InventoryGalleryView extends StatelessWidget {
-  final List<TelegramGift> inventoryGifts;
-  final List<TelegramGift> selectedGifts;
-  final ValueChanged<TelegramGift> onToggleGift;
+  final List<GiftItem> inventoryGifts;
+  final List<GiftItem> selectedGifts;
+  final ValueChanged<GiftItem> onToggleGift;
   final double maxHeight;
 
   const InventoryGalleryView({
@@ -37,7 +37,7 @@ class InventoryGalleryView extends StatelessWidget {
       );
     }
 
-    final selectedKeys = selectedGifts.map((g) => g.instanceId).toSet();
+    final selectedKeys = selectedGifts.map((g) => g.giftId).toSet();
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -53,7 +53,7 @@ class InventoryGalleryView extends StatelessWidget {
         itemCount: inventoryGifts.length,
         itemBuilder: (context, index) {
           final gift = inventoryGifts[index];
-          final isSelected = selectedKeys.contains(gift.instanceId);
+          final isSelected = selectedKeys.contains(gift.giftId);
 
           return Material(
             color: Colors.transparent,
