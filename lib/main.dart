@@ -62,11 +62,12 @@ Future<void> main()async {
   // } catch (e) {
   //   debugPrint('Running outside Telegram WebView: $e');
   // }
-  runApp(
-    LauncherApp());
-
+runApp(
+    const ProviderScope(          // ← this was missing
+      child: LauncherApp(),
+    ),
+  );
 }
-
 class LauncherApp extends ConsumerWidget {
   const LauncherApp({super.key});
 
