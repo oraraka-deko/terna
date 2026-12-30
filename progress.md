@@ -34,3 +34,4 @@
 - basic of ball escape game added
 - simple wallet balance viewer in main screen status bar added
 - the problem with upgrade game and gift shop solved and they working correctly.
+- Giftfall 6x5 scatter-pays / tumble slot added, with frozen gift-symbol config in `assets/giftfall/giftfall_symbols.json`.

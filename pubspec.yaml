@@ -92,6 +92,7 @@ flutter:
     - assets/telegram/gifts/svg/
     - assets/telegram/gifts/webp/
     - assets/telegram/gifts/tgs/
+    - assets/giftfall/
     - assets/telegram/gifts_status/
     - assets/telegram/profiles_demo/
     - assets/telegram/stars_rating/

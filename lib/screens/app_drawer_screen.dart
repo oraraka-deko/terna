@@ -9,6 +9,8 @@ import 'package:terna/screens/games/plinko_game_screen.dart';
 import 'package:terna/screens/games/territory_game_screen.dart';
 import 'package:terna/screens/gift_shop/gift_shop_screen.dart';
 import 'package:terna/screens/games/higher_lower_game_screen.dart';
+import 'package:terna/screens/games/giftfall_game_screen.dart';
+import 'package:terna/screens/games/sumo_escape_screen.dart';
 // import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
 import 'package:terna/screens/games/american_roulette_game.dart';
 import 'package:terna/screens/games/sun_or_moon.dart';
@@ -208,6 +210,38 @@ class _AppDrawerScreenState extends ConsumerState<AppDrawerScreen> {
         screen:  BallEscapeScreen(unv: widget.inv),
       ),
       AppItem(
+        name: 'Sumo Escape',
+        hasDot: true,
+        iconWidget: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF7C2D12), Color(0xFF1C1917)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFFF97316), width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFF97316).withValues(alpha: 0.35),
+                blurRadius: 8,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: const Center(
+            child: Icon(
+              Icons.sports_kabaddi_rounded,
+              color: Color(0xFFF97316),
+              size: 30,
+            ),
+          ),
+        ),
+        screen: const SumoEscapeScreen(),
+      ),
+      AppItem(
         name: 'Mines Arena',
         hasDot: true,
         iconWidget: Container(
@@ -342,6 +376,38 @@ class _AppDrawerScreenState extends ConsumerState<AppDrawerScreen> {
           ),
         ),
         screen: const PlinkoGameScreen(),
+      ),
+      AppItem(
+        name: 'Giftfall',
+        hasDot: true,
+        iconWidget: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF14532D), Color(0xFF052E16)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFF4ADE80), width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF4ADE80).withValues(alpha: 0.35),
+                blurRadius: 8,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: const Center(
+            child: Icon(
+              Icons.grid_view_rounded,
+              color: Color(0xFF4ADE80),
+              size: 30,
+            ),
+          ),
+        ),
+        screen: const GiftfallGameScreen(),
       ),
       AppItem(
         name: 'Arena Hockey',
