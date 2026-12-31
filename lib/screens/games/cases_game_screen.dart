@@ -3,6 +3,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:terna/core/daily_big_win_recorder.dart';
+import 'package:terna/core/game_replay_models.dart';
+import 'package:terna/core/game_ui_config.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/cases/cases_models.dart';
 import 'package:terna/models/gifts/gift_item.dart';
@@ -25,6 +28,7 @@ class _CasesGameScreenState extends ConsumerState<CasesGameScreen>
   static const double _tileWidth = 104;
 
   final _daily = CasesDailyStore();
+  final GameUiConfig _uiConfig = GameUiConfig.forGame('cases');
   CasePreset? _selected;
   bool _unboxView = false;
   Currency _currency = Currency.stars;
@@ -225,6 +229,34 @@ class _CasesGameScreenState extends ConsumerState<CasesGameScreen>
     }
 
     GiftShopAudioService.playSuccess();
+    final won = result.wonItem!;
+    final payout = won.rewardType == CaseRewardType.gram
+        ? won.gramValue
+        : (won.starsValue > 0 ? won.starsValue.toDouble() : won.gramValue);
+    final multiplier = cost <= 0 ? (payout > 0 ? 1.0 : 0.0) : payout / cost;
+    unawaited(DailyBigWinRecorder.save(GameReplayRecord(
+      gameId: 'cases',
+      roundId: 'cases-$_nonce-${DateTime.now().millisecondsSinceEpoch}',
+      serverSeedHash: '',
+      clientSeed: 'cases',
+      nonce: _nonce,
+      bet: cost,
+      winAmount: payout,
+      multiplier: multiplier,
+      proofHash: '',
+      steps: [
+        ReplayStepEvent(
+          type: 'reel',
+          delayMs: 240,
+          payload: {
+            'names': result.reelStrip.map((e) => e.name).toList(),
+            'winIndex': result.winIndex,
+            'wonName': won.name,
+            'colorValue': won.colorValue,
+          },
+        ),
+      ],
+    )));
     if (mounted) {
       setState(() {
         _unboxing = false;
@@ -274,6 +306,17 @@ class _CasesGameScreenState extends ConsumerState<CasesGameScreen>
                   _chip('DEMO', _demo, const Color(0xFF34D399), () {
                     if (!_unboxing) setState(() => _demo = !_demo);
                   }),
+                  if (_uiConfig.showRtpBadge) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      'RTP ${_uiConfig.displayRtpPercent.toStringAsFixed(0)}%',
+                      style: TextStyle(
+                        color: Color(_uiConfig.primaryColorHex),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),

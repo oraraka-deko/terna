@@ -13,6 +13,7 @@ import 'package:terna/screens/tasks/tasks_screen.dart';
 import 'package:terna/screens/profile/arena_profile_screen.dart';
 import 'package:terna/screens/games/higher_lower_game_screen.dart';
 import 'package:terna/screens/games/giftfall_game_screen.dart';
+import 'package:terna/screens/games/daily_big_wins_screen.dart';
 import 'package:terna/screens/games/sumo_escape_screen.dart';
 // import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
 import 'package:terna/screens/games/american_roulette_game.dart';
@@ -411,6 +412,38 @@ class _AppDrawerScreenState extends ConsumerState<AppDrawerScreen> {
           ),
         ),
         screen: const GiftfallGameScreen(),
+      ),
+      AppItem(
+        name: 'Big Wins',
+        hasDot: true,
+        iconWidget: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF78350F), Color(0xFF1C1917)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFFFBBF24), width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFFBBF24).withValues(alpha: 0.35),
+                blurRadius: 8,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: const Center(
+            child: Icon(
+              Icons.emoji_events_rounded,
+              color: Color(0xFFFBBF24),
+              size: 30,
+            ),
+          ),
+        ),
+        screen: const DailyBigWinsScreen(),
       ),
       AppItem(
         name: 'Arena Hockey',

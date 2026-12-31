@@ -276,6 +276,38 @@ class AirHockeyTrajectory {
     required this.initialSpeed,
     required this.stopTimeMs,
   });
+
+  Map<String, dynamic> toJson() => {
+        'points': points.map((p) => p.toJson()).toList(),
+        'wallHits': wallHits.map((h) => h.toJson()).toList(),
+        'finalX': finalX,
+        'finalY': finalY,
+        'winnerPlayerId': winnerPlayerId,
+        'totalDurationMs': totalDurationMs,
+        'wallHitsCount': wallHitsCount,
+        'launchAngle': launchAngle,
+        'initialSpeed': initialSpeed,
+        'stopTimeMs': stopTimeMs,
+      };
+
+  factory AirHockeyTrajectory.fromJson(Map<String, dynamic> json) {
+    return AirHockeyTrajectory(
+      points: ((json['points'] as List?) ?? [])
+          .map((e) => PhysicsPoint.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      wallHits: ((json['wallHits'] as List?) ?? [])
+          .map((e) => WallHitEvent.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      finalX: (json['finalX'] as num?)?.toDouble() ?? 230,
+      finalY: (json['finalY'] as num?)?.toDouble() ?? 230,
+      winnerPlayerId: json['winnerPlayerId'] as String? ?? '',
+      totalDurationMs: (json['totalDurationMs'] as num?)?.toDouble() ?? 0,
+      wallHitsCount: (json['wallHitsCount'] as num?)?.toInt() ?? 0,
+      launchAngle: (json['launchAngle'] as num?)?.toDouble() ?? 0,
+      initialSpeed: (json['initialSpeed'] as num?)?.toDouble() ?? 0,
+      stopTimeMs: (json['stopTimeMs'] as num?)?.toDouble() ?? 0,
+    );
+  }
 }
 
 /// NPC user profile loaded from CSV dataset

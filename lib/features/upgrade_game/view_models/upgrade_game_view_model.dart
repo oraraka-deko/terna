@@ -2,7 +2,11 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:terna/core/daily_big_win_recorder.dart';
+import 'package:terna/core/game_replay_models.dart';
+import 'package:terna/core/game_ui_config.dart';
 import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/upgrade_game/upgrade_admin_config.dart';
 import 'package:terna/models/gifts/gift_item.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/upgrade_game/upgrade_game_models.dart';
@@ -38,6 +42,8 @@ class UpgradeGameViewModel extends ChangeNotifier {
   int additionalStars = 0;
 
   UpgradeSpinResult? lastResult;
+  final UpgradeAdminConfig adminConfig = const UpgradeAdminConfig();
+  final GameUiConfig uiConfig = GameUiConfig.forGame('upgrade');
 
   // Wheel Physics State
   double wheelRotation = 0.0; // In degrees
@@ -79,8 +85,8 @@ class UpgradeGameViewModel extends ChangeNotifier {
 
   double get tonRate => repository.tonRateUsd;
   double get starsRate => repository.starsRateUsd;
-  double get houseEdge => repository.houseEdge;
-  double get minMultiplier => repository.minMultiplier;
+  double get houseEdge => adminConfig.houseEdge;
+  double get minMultiplier => adminConfig.minMultiplier;
 
   double starsToTon(int stars) => repository.starsToTon(stars);
   int tonToStars(double ton) => repository.tonToStars(ton);
@@ -380,6 +386,10 @@ class UpgradeGameViewModel extends ChangeNotifier {
     final consumed = List<GiftItem>.from(selectedInventoryGifts);
     final consumedTon = additionalTon;
     final consumedStars = additionalStars;
+    final betSnapshot = totalBetValue;
+    final targetSnapshot = targetGiftValue;
+    final targetName = selectedTargetGift?.name ?? '';
+    final chanceSnapshot = winChancePercent;
 
     lastResult = UpgradeSpinResult(
       won: won,
@@ -420,6 +430,35 @@ if (!isDemoMode) {
 
       // Persist back to the shared store
       onInventoryChanged(inventory);
+    }
+
+    if (won) {
+      final bet = betSnapshot;
+      final winAmount = targetSnapshot;
+      final multiplier = bet <= 0 ? 0.0 : winAmount / bet;
+      unawaited(DailyBigWinRecorder.save(GameReplayRecord(
+        gameId: 'upgrade',
+        roundId: 'upgrade-${DateTime.now().millisecondsSinceEpoch}',
+        serverSeedHash: '',
+        clientSeed: lastResult?.clientSeed ?? 'upgrade',
+        nonce: lastResult?.nonce ?? 1,
+        bet: bet,
+        winAmount: winAmount,
+        multiplier: multiplier,
+        proofHash: '',
+        steps: [
+          ReplayStepEvent(
+            type: 'spin',
+            delayMs: 900,
+            payload: {
+              'won': won,
+              'rollPercentile': rollPercentile,
+              'winChancePercent': chanceSnapshot,
+              'targetName': targetName,
+            },
+          ),
+        ],
+      )));
     }
 
     notifyListeners();

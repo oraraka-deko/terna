@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:terna/core/daily_big_win_recorder.dart';
+import 'package:terna/core/game_ui_config.dart';
+import 'package:terna/features/ball_escape/ball_escape_replay_runner.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/ball_escape/ball_escape_models.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
@@ -40,6 +43,7 @@ class BallEscapeViewModel extends ChangeNotifier {
   double _lastPayout = 0.0;
 
   final List<BallEscapeHistoryRecord> _history = [];
+  final GameUiConfig uiConfig = GameUiConfig.forGame('ball_escape');
 
   BallEscapeViewModel({
     BallEscapeRepository? repository,
@@ -344,6 +348,17 @@ if (_currency == Currency.gram) {
     );
     if (_history.length > 20) {
       _history.removeLast();
+    }
+
+    if (isWin && _simulationResult != null) {
+      unawaited(DailyBigWinRecorder.save(buildBallEscapeReplay(
+        roundId: _lastRoundId,
+        serverSeed: _lastServerSeed,
+        bet: _betAmount,
+        winAmount: _lastPayout,
+        multiplier: multiplier,
+        result: _simulationResult!,
+      )));
     }
 
     // Present result modal

@@ -4,6 +4,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:terna/core/daily_big_win_recorder.dart';
+import 'package:terna/core/game_replay_models.dart';
+import 'package:terna/core/game_ui_config.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/sumo_escape/sumo_escape_models.dart';
 import 'package:terna/services/api/gateway_api_service.dart';
@@ -23,6 +26,7 @@ class SumoEscapeViewModel extends ChangeNotifier {
       applyBalanceDelta;
 
   SumoAdminConfig config = const SumoAdminConfig();
+  final GameUiConfig uiConfig = GameUiConfig.forGame('sumo_escape');
   SumoRatesSnapshot rates = SumoRatesSnapshot(
     starRate: 0.012,
     gramRate: 5,
@@ -550,6 +554,21 @@ class SumoEscapeViewModel extends ChangeNotifier {
     );
     await repository.saveProof(lastProof!);
     history.insert(0, lastProof!);
+    if (winnerEntry.isLocal) {
+      final stake = mode == SumoMode.gram
+          ? winnerEntry.gramAmount
+          : winnerEntry.starsAmount.toDouble();
+      final winAmount =
+          mode == SumoMode.gram ? payGram : payStars.toDouble();
+      final multiplier = stake <= 0 ? 0.0 : winAmount / stake;
+      unawaited(DailyBigWinRecorder.save(_buildSumoReplay(
+        proof: lastProof!,
+        bet: stake,
+        winAmount: winAmount,
+        multiplier: multiplier,
+        winnerName: winnerEntry.name,
+      )));
+    }
     notifyListeners();
     _busyPayout = false;
   }
@@ -557,6 +576,51 @@ class SumoEscapeViewModel extends ChangeNotifier {
   Future<void> playAgain() async {
     if (phase != SumoPhase.finished && phase != SumoPhase.cancelled) return;
     await _newRound();
+  }
+
+  GameReplayRecord _buildSumoReplay({
+    required SumoRoundProof proof,
+    required double bet,
+    required double winAmount,
+    required double multiplier,
+    required String winnerName,
+  }) {
+    final names = {
+      for (final e in proof.entries)
+        e['playerId'] as String? ?? '': e['name'] as String? ?? 'player',
+    };
+    return GameReplayRecord(
+      gameId: 'sumo_escape',
+      roundId: proof.roundId,
+      serverSeedHash: proof.serverSeedHash,
+      clientSeed: 'sumo',
+      nonce: proof.escapeLog.length,
+      bet: bet,
+      winAmount: winAmount,
+      multiplier: multiplier,
+      proofHash: proof.proofHash,
+      steps: [
+        ReplayStepEvent(
+          type: 'setup',
+          delayMs: 240,
+          payload: {'players': proof.entries.length},
+        ),
+        for (final event in proof.escapeLog)
+          ReplayStepEvent(
+            type: 'escape',
+            delayMs: 280,
+            payload: {
+              'label':
+                  '${names[event['playerId']] ?? event['playerId']} escaped ${event['wall']}',
+            },
+          ),
+        ReplayStepEvent(
+          type: 'winner',
+          delayMs: 420,
+          payload: {'name': winnerName},
+        ),
+      ],
+    );
   }
 
   String exportProofJson({SumoRoundProof? proof}) {

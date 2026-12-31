@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:terna/core/daily_big_win_recorder.dart';
+import 'package:terna/core/game_replay_models.dart';
+import 'package:terna/core/game_ui_config.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/models/tower_game/tower_game_models.dart';
@@ -22,6 +26,9 @@ class TowerGameViewModel extends ChangeNotifier {
   }
 
   TowerDifficulty difficulty = TowerDifficulty.medium;
+  final TowerAdminConfig adminConfig = const TowerAdminConfig();
+  final GameUiConfig uiConfig = GameUiConfig.forGame('tower');
+  final List<Map<String, dynamic>> _replayPicks = [];
   Currency currency = Currency.gram;   // ← shared type
   double betAmount = 0.2;
 
@@ -109,6 +116,7 @@ double get gramBalance => inventory.gramBalance;
 
     currentRow = 0;
     currentMultiplier = 1.0;
+    _replayPicks.clear();
     isPlaying = true;
     isProcessing = false;
 
@@ -122,6 +130,8 @@ double get gramBalance => inventory.gramBalance;
     isProcessing = true;
     final isTrap = _secretGrid[rowIndex][colIndex] == TowerTileStatus.trap;
 
+    _replayPicks.add({'row': rowIndex, 'col': colIndex, 'trap': isTrap});
+
     if (isTrap) {
       TowerAudioService.playBust();
       isPlaying = false;
@@ -133,6 +143,7 @@ double get gramBalance => inventory.gramBalance;
       _revealFullBoard(pickedRow: rowIndex, pickedCol: colIndex);
       isProcessing = false;
       notifyListeners();
+      return;
     } else {
       final multipliers = difficulty.multipliers;
       currentMultiplier = multipliers[rowIndex];
@@ -160,6 +171,7 @@ double get gramBalance => inventory.gramBalance;
           isGrandWin: true,
         );
         _revealFullBoard();
+        _saveTowerReplay(won: true, winAmount: payout, multiplier: currentMultiplier);
         isProcessing = false;
         notifyListeners();
       } else {
@@ -191,6 +203,11 @@ double get gramBalance => inventory.gramBalance;
       currency: currency,
     );
     _revealFullBoard();
+    _saveTowerReplay(
+      won: true,
+      winAmount: payout,
+      multiplier: currentMultiplier,
+    );
     isProcessing = false;
     notifyListeners();
   }
@@ -269,6 +286,33 @@ double get gramBalance => inventory.gramBalance;
 
 
 
+
+  void _saveTowerReplay({
+    required bool won,
+    required double winAmount,
+    required double multiplier,
+  }) {
+    if (!won) return;
+    final grid = [
+      for (final row in _secretGrid) [for (final cell in row) cell.name],
+    ];
+    unawaited(DailyBigWinRecorder.save(GameReplayRecord(
+      gameId: 'tower',
+      roundId: 'tower-${DateTime.now().millisecondsSinceEpoch}',
+      serverSeedHash: serverSeedHash ?? '',
+      clientSeed: 'tower',
+      nonce: _replayPicks.length,
+      bet: betAmount,
+      winAmount: winAmount,
+      multiplier: multiplier,
+      proofHash: serverSeedHash ?? '',
+      steps: [
+        for (final pick in _replayPicks)
+          ReplayStepEvent(type: 'pick', delayMs: 280, payload: pick),
+        ReplayStepEvent(type: 'reveal', delayMs: 360, payload: {'grid': grid}),
+      ],
+    )));
+  }
 
   void _revealFullBoard({int? pickedRow, int? pickedCol}) {
     for (var r = 0; r < TowerGameRepository.rows; r++) {

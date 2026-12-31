@@ -248,12 +248,12 @@ class _Header extends StatelessWidget {
             icon: const Icon(Icons.arrow_back_ios_new_rounded,
                 color: Colors.white, size: 18),
           ),
-          const Expanded(
+          Expanded(
             child: Text(
-              'SUMO ESCAPE',
+              vm.uiConfig.title,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Color(0xFFF97316),
+                color: Color(vm.uiConfig.primaryColorHex),
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.2,
               ),

@@ -73,6 +73,12 @@ class SumoAdminConfig {
   double get starRate =>
       math.max(0.000001, starsUsdRate - starsDiscountOffset);
 
+  /// Admin shortcut: house rake is the complement of displayed RTP %.
+  SumoAdminConfig withRtpTarget(double targetRtpPercent) {
+    final rtp = targetRtpPercent.clamp(50.0, 100.0);
+    return copyWith(houseRakePercent: double.parse((100.0 - rtp).toStringAsFixed(2)));
+  }
+
   SumoAdminConfig copyWith({
     double? starsUsdRate,
     double? starsDiscountOffset,
@@ -270,6 +276,21 @@ class SumoEntry {
         'isHouseKeeper': isHouseKeeper,
         'avatarAssetPath': avatarAssetPath,
       };
+
+  factory SumoEntry.fromJson(Map<String, dynamic> json) {
+    return SumoEntry(
+      playerId: json['playerId'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      colorValue: (json['colorValue'] as num?)?.toInt() ?? 0xFFFFFFFF,
+      starsAmount: (json['starsAmount'] as num?)?.toInt() ?? 0,
+      gramAmount: (json['gramAmount'] as num?)?.toDouble() ?? 0,
+      normalizedValue: (json['normalizedValue'] as num?)?.toDouble() ?? 0,
+      isLocal: json['isLocal'] as bool? ?? false,
+      isNpc: json['isNpc'] as bool? ?? false,
+      isHouseKeeper: json['isHouseKeeper'] as bool? ?? false,
+      avatarAssetPath: json['avatarAssetPath'] as String? ?? '',
+    );
+  }
 }
 
 class SumoBall {

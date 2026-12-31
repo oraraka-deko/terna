@@ -69,22 +69,22 @@ class _TerritoryGameScreenState extends ConsumerState<TerritoryGameScreen> {
               icon: const Icon(Icons.arrow_back, color: Colors.white),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            title: const Row(
+            title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Territory Jackpot',
-                  style: TextStyle(
+                  _viewModel.uiConfig.title,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w900,
                     fontSize: 16,
                   ),
                 ),
-                SizedBox(width: 6),
+                const SizedBox(width: 6),
                 Text(
-                  'PvP',
+                  _viewModel.uiConfig.subtitle,
                   style: TextStyle(
-                    color: Color(0xFF2DD4BF),
+                    color: Color(_viewModel.uiConfig.primaryColorHex),
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),

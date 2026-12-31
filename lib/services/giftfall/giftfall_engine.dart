@@ -331,4 +331,53 @@ class GiftfallEngine {
     final encoded = jsonEncode(canonical);
     return sha256.convert(utf8.encode(encoded)).toString();
   }
+
+  /// Monte Carlo RTP checker for the Admin Panel.
+  /// Runs [sampleCount] rounds and reports actual Win %, Avg Multiplier, and RTP %.
+  static Map<String, double> estimateRtp({
+    required GiftfallConfig config,
+    int sampleCount = 500,
+    String seedPrefix = 'rtp_probe',
+    GiftfallSpinMode mode = GiftfallSpinMode.normal,
+    GiftfallVolatility volatility = GiftfallVolatility.medium,
+    double baseBet = 1,
+  }) {
+    final engine = GiftfallEngine(config);
+    var wins = 0;
+    var totalPayout = 0.0;
+    var totalMultiplier = 0.0;
+
+    for (var i = 0; i < sampleCount; i++) {
+      final rng = ProvablyFairRng(
+        serverSeed: '${seedPrefix}_server_$i',
+        clientSeed: '${seedPrefix}_client',
+        nonce: i + 1,
+      );
+      final result = engine.playRound(
+        rng: rng,
+        baseBet: baseBet,
+        mode: mode,
+        volatility: volatility,
+      );
+      totalMultiplier += result.totalMultiplier;
+      totalPayout += result.winAmount;
+      if (result.totalMultiplier > 0) wins++;
+    }
+
+    double quantize(double value) =>
+        double.parse(value.toStringAsFixed(4));
+
+    final winRatePct = sampleCount == 0 ? 0.0 : (wins / sampleCount) * 100.0;
+    final actualRtpPct =
+        sampleCount == 0 ? 0.0 : (totalPayout / (sampleCount * baseBet)) * 100.0;
+    final avgMultiplier =
+        sampleCount == 0 ? 0.0 : totalMultiplier / sampleCount;
+
+    return {
+      'sampleCount': sampleCount.toDouble(),
+      'winRatePercent': quantize(winRatePct),
+      'actualRtpPercent': quantize(actualRtpPct),
+      'avgMultiplier': quantize(avgMultiplier),
+    };
+  }
 }

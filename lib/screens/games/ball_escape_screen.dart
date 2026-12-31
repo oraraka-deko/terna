@@ -151,16 +151,30 @@ class _BallEscapeScreenState extends ConsumerState<BallEscapeScreen> {
           ),
         ),
       ),
-      title: const Text(
-        'BALL ESCAPE',
+      title: Text(
+        _viewModel.uiConfig.title,
         style: TextStyle(
-          color: Colors.white,
+          color: Color(_viewModel.uiConfig.primaryColorHex),
           fontSize: 18,
           fontWeight: FontWeight.w900,
           letterSpacing: 1.1,
         ),
       ),
       actions: [
+        if (_viewModel.uiConfig.showRtpBadge)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Center(
+              child: Text(
+                'RTP ${_viewModel.uiConfig.displayRtpPercent.toStringAsFixed(0)}%',
+                style: TextStyle(
+                  color: Color(_viewModel.uiConfig.primaryColorHex),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ),
         // Balance Indicator (TON or Stars)
         Padding(
           padding: const EdgeInsets.only(right: 14),

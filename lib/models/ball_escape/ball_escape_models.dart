@@ -172,6 +172,26 @@ class BallPhysicsFrame {
         'ringRadius': ringRadius,
         'gapAngle': gapAngle,
       };
+
+  factory BallPhysicsFrame.fromJson(Map<String, dynamic> json) {
+    return BallPhysicsFrame(
+      tick: (json['tick'] as num?)?.toInt() ?? 0,
+      time: (json['time'] as num?)?.toDouble() ?? 0,
+      x: (json['x'] as num?)?.toDouble() ?? 0,
+      y: (json['y'] as num?)?.toDouble() ?? 0,
+      vx: (json['vx'] as num?)?.toDouble() ?? 0,
+      vy: (json['vy'] as num?)?.toDouble() ?? 0,
+      ringAngle: (json['ringAngle'] as num?)?.toDouble() ?? 0,
+      bounces: (json['bounces'] as num?)?.toInt() ?? 0,
+      multiplier: (json['multiplier'] as num?)?.toDouble() ?? 1,
+      isEscaped: json['isEscaped'] as bool? ?? false,
+      bouncedThisTick: json['bouncedThisTick'] as bool? ?? false,
+      escapedThisTick: json['escapedThisTick'] as bool? ?? false,
+      impactAngle: (json['impactAngle'] as num?)?.toDouble(),
+      ringRadius: (json['ringRadius'] as num?)?.toDouble() ?? 145,
+      gapAngle: (json['gapAngle'] as num?)?.toDouble() ?? 0.87,
+    );
+  }
 }
 
 /// Complete simulation outcome and trajectory data

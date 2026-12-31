@@ -2,7 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:terna/core/daily_big_win_recorder.dart';
+import 'package:terna/core/game_ui_config.dart';
+import 'package:terna/features/territory_game/territory_replay_runner.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
+import 'package:terna/models/territory_game/territory_admin_config.dart';
 import 'package:terna/models/territory_game/territory_models.dart';
 import 'package:terna/services/territory_game/deterministic_random.dart';
 import 'package:terna/services/territory_game/npc_engine_service.dart';
@@ -18,6 +22,8 @@ class TerritoryGameViewModel extends ChangeNotifier {
 
   late CurrentRoundState _roundState;
   CurrentRoundState get roundState => _roundState;
+  final TerritoryAdminConfig adminConfig = const TerritoryAdminConfig();
+  final GameUiConfig uiConfig = GameUiConfig.forGame('territory');
 
   // Active top-level tab: 'current' or 'history'
   String _activeTab = 'current';
@@ -440,6 +446,27 @@ class TerritoryGameViewModel extends ChangeNotifier {
       isPlaceholder: true,
     );
     _repository.archiveRound(historyRecord);
+
+    if (winner.playerId == 'current_user') {
+      PlayerBet? localBet;
+      for (final p in historyRecord.players) {
+        if (p.playerId == 'current_user') {
+          localBet = p;
+          break;
+        }
+      }
+      final bet = localBet?.amount ?? 0;
+      final winAmount = winner.payoutTon > 0
+          ? winner.payoutTon
+          : winner.payoutStars.toDouble();
+      final multiplier = bet <= 0 ? 0.0 : winAmount / bet;
+      unawaited(DailyBigWinRecorder.save(buildTerritoryReplay(
+        history: historyRecord,
+        bet: bet,
+        winAmount: winAmount,
+        multiplier: multiplier,
+      )));
+    }
 
     TerritoryAudioService.playVictory();
     notifyListeners();

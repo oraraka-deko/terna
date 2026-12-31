@@ -54,10 +54,10 @@ class TowerHeaderBar extends StatelessWidget {
         ),
 
         // Game Title
-        const Text(
-          'TOWER',
+        Text(
+          viewModel.uiConfig.title,
           style: TextStyle(
-            color: Colors.white,
+            color: Color(viewModel.uiConfig.primaryColorHex),
             fontSize: 16,
             fontWeight: FontWeight.w900,
             letterSpacing: 2.5,

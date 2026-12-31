@@ -3,9 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:terna/core/daily_big_win_recorder.dart';
+import 'package:terna/core/game_ui_config.dart';
+import 'package:terna/features/mines/mines_replay_runner.dart';
 import 'package:terna/main.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
+import 'package:terna/models/mines/mines_models.dart';
 
 enum BoardSize {
   threeByThree(3, 9, 'assets/mines_bomb_game/just_board/slice_01.png'),
@@ -50,6 +54,9 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
   final Set<int> _revealedGemIndices = {};
   int? _explodedIndex;
   double _currentMultiplier = 1.0;
+  final List<int> _revealOrder = [];
+  final MinesConfig _minesConfig = const MinesConfig();
+  final GameUiConfig _uiConfig = GameUiConfig.forGame('mines');
 
   // Timer
   Timer? _gameTimer;
@@ -104,7 +111,7 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
       prob *= (_boardSize.totalTiles - _mineCount - i) /
           (_boardSize.totalTiles - i);
     }
-    const houseEdge = 0.05; // 97% Return to Player
+    final houseEdge = _minesConfig.houseEdge;
     final mult = (1.0 - houseEdge) / prob;
     return (mult * 100).floor() / 100.0;
   }
@@ -185,6 +192,7 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
     setState(() {
       _mineIndices = mines;
       _revealedGemIndices.clear();
+      _revealOrder.clear();
       _explodedIndex = null;
       _currentMultiplier = 1.0;
       _phase = GamePhase.playing;
@@ -216,6 +224,7 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
         _explodedIndex = index;
         _phase = GamePhase.exploded;
       });
+      _saveMinesReplay(cashedOut: false, winAmount: 0, multiplier: 0);
       HapticFeedback.heavyImpact();
 
       // Reveal remaining mines
@@ -233,6 +242,7 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
       } catch (_) {}
       setState(() {
         _revealedGemIndices.add(index);
+        _revealOrder.add(index);
         _currentMultiplier = _calculateMultiplier(_safeGemsFound);
       });
 
@@ -261,6 +271,11 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
     setState(() {
       _phase = GamePhase.cashedOut;
     });
+    _saveMinesReplay(
+      cashedOut: true,
+      winAmount: winAmount,
+      multiplier: _currentMultiplier,
+    );
 
     // Reveal rest of the board gently
     for (final m in _mineIndices) {
@@ -269,6 +284,26 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
 
     HapticFeedback.mediumImpact();
     _showWinModal(winAmount, isJackpot);
+  }
+
+  void _saveMinesReplay({
+    required bool cashedOut,
+    required double winAmount,
+    required double multiplier,
+  }) {
+    final bet = _selectedCurrency == Currency.gram
+        ? _betAmountTon
+        : _betAmountStars.toDouble();
+    unawaited(DailyBigWinRecorder.save(buildMinesReplay(
+      dimension: _boardSize.dimension,
+      mines: _mineIndices.toList(),
+      reveals: List<int>.from(_revealOrder),
+      explodedIndex: _explodedIndex,
+      bet: bet,
+      winAmount: winAmount,
+      multiplier: multiplier,
+      cashedOut: cashedOut,
+    )));
   }
 
   void _showWinModal(double amount, bool isJackpot) {
@@ -463,13 +498,13 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
               ),
             ),
             const SizedBox(width: 8),
-            const Column(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'MINES ARENA',
+                  _uiConfig.title,
                   style: TextStyle(
-                    color: Color(0xFFFFD700),
+                    color: Color(_uiConfig.primaryColorHex),
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.8,

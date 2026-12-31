@@ -2,9 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:terna/core/daily_big_win_policy.dart';
+import 'package:terna/core/game_replay_models.dart';
+import 'package:terna/core/game_ui_config.dart';
+import 'package:terna/features/giftfall/giftfall_replay_runner.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/giftfall/giftfall_models.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
+import 'package:terna/services/core/daily_big_wins_store.dart';
 import 'package:terna/services/giftfall/giftfall_audio_service.dart';
 import 'package:terna/services/giftfall/giftfall_config_loader.dart';
 import 'package:terna/services/giftfall/giftfall_engine.dart';
@@ -18,6 +23,7 @@ class GiftfallViewModel extends ChangeNotifier {
 
   GiftfallConfig? config;
   GiftfallEngine? engine;
+  GameUiConfig uiConfig = const GameUiConfig();
   bool isLoading = true;
   String? loadError;
 
@@ -68,6 +74,12 @@ class GiftfallViewModel extends ChangeNotifier {
 
   final GiftfallSessionStats session = GiftfallSessionStats();
   final List<GiftfallRoundProof> history = [];
+  final List<GameReplayRecord> legendaryReplays = [];
+  final DailyBigWinsStore _bigWinsStore = DailyBigWinsStore();
+
+  bool isReplaying = false;
+  String? activeReplayLabel;
+  GiftfallReplayRunner? _replayRunner;
 
   GiftfallViewModel({
     required this.inventory,
@@ -127,7 +139,9 @@ class GiftfallViewModel extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
-      config = await GiftfallConfigLoader.load();
+      final loaded = await GiftfallConfigLoader.loadBundle();
+      config = loaded.config;
+      uiConfig = loaded.uiConfig;
       engine = GiftfallEngine(config!);
       displayGrid = engine!
           .playRound(
@@ -214,6 +228,7 @@ class GiftfallViewModel extends ChangeNotifier {
   }
 
   void onPrimarySpinTap() {
+    if (isReplaying) return;
     if (isBusy) {
       skipRequested = true;
       GiftfallAudioService.click();
@@ -237,7 +252,7 @@ class GiftfallViewModel extends ChangeNotifier {
   }
 
   Future<void> spin({bool buyBonus = false}) async {
-    if (isBusy || engine == null || config == null) return;
+    if (isBusy || isReplaying || engine == null || config == null) return;
 
     final charge = buyBonus ? buyBonusCost : chargedBet;
     if (balance < charge) {
@@ -362,6 +377,15 @@ class GiftfallViewModel extends ChangeNotifier {
     history.insert(0, proof);
     if (history.length > 80) history.removeLast();
 
+    final replay = buildGiftfallReplay(proof: proof, result: result);
+    if (replay.multiplier >= DailyBigWinPolicy.minMultiplierToSave) {
+      legendaryReplays.insert(0, replay);
+      if (legendaryReplays.length > DailyBigWinPolicy.maxRecordsPerDay) {
+        legendaryReplays.removeLast();
+      }
+      unawaited(_bigWinsStore.addRecord(replay));
+    }
+
     cue = GiftfallAnimCue.idle;
     highlighted = {};
     exploding = {};
@@ -388,7 +412,7 @@ class GiftfallViewModel extends ChangeNotifier {
   }
 
   Future<void> startAuto(int count) async {
-    if (isBusy) return;
+    if (isBusy || isReplaying) return;
     autoSpin = true;
     autoSpinsLeft = count;
     GiftfallAudioService.click();
@@ -605,5 +629,123 @@ class GiftfallViewModel extends ChangeNotifier {
   String _formatAmount(double value) {
     if (currency == Currency.stars) return '${value.round()} ⭐';
     return '${value.toStringAsFixed(2)} GRAM';
+  }
+
+  GameReplayRecord buildGiftfallReplay({
+    required GiftfallRoundProof proof,
+    required GiftfallRoundResult result,
+  }) {
+    final steps = <ReplayStepEvent>[
+      ReplayStepEvent(
+        type: 'initial_grid',
+        delayMs: 420,
+        payload: {
+          'grid': result.baseSpin.initialGrid.toIdMatrix(),
+          'cells': result.baseSpin.initialGrid.toCellMaps(),
+        },
+      ),
+    ];
+
+    for (final step in result.baseSpin.tumbleSteps) {
+      steps.add(ReplayStepEvent(
+        type: 'tumble',
+        delayMs: 520,
+        payload: step.toReplayJson(),
+      ));
+    }
+
+    for (var i = 0; i < result.freeSpins.length; i++) {
+      final fs = result.freeSpins[i];
+      steps.add(ReplayStepEvent(
+        type: 'free_spin',
+        delayMs: 650,
+        payload: {
+          'index': i + 1,
+          'total': result.freeSpins.length,
+          'spin': fs.toReplayJson(),
+        },
+      ));
+    }
+
+    return GameReplayRecord(
+      gameId: 'giftfall',
+      roundId: proof.roundId,
+      serverSeedHash: proof.serverSeedHash,
+      clientSeed: proof.clientSeed,
+      nonce: proof.nonce,
+      bet: proof.chargedAmount,
+      winAmount: proof.winAmount,
+      multiplier: proof.totalMultiplier,
+      proofHash: proof.proofHash,
+      steps: steps,
+    );
+  }
+
+  Future<void> playReplay(GameReplayRecord record) async {
+    if (isBusy || isReplaying || config == null) return;
+    isReplaying = true;
+    isBusy = true;
+    activeReplayLabel =
+        '${uiConfig.replayButtonLabel} x${record.multiplier.toStringAsFixed(1)}';
+    statusText = 'Replaying #${record.nonce}...';
+    notifyListeners();
+
+    final runner = GiftfallReplayRunner(
+      config: config!,
+      baseBet: record.bet <= 0 ? baseBet : record.bet,
+    );
+    _replayRunner = runner;
+    void sync() => _copyReplaySurface(runner.surface);
+    runner.surface.addListener(sync);
+    try {
+      await runner.play(record);
+    } finally {
+      runner.surface.removeListener(sync);
+      runner.dispose();
+      _replayRunner = null;
+      highlighted = {};
+      exploding = {};
+      bannerText = null;
+      inFreeSpins = false;
+      isReplaying = false;
+      isBusy = false;
+      activeReplayLabel = null;
+      statusText = 'Replay finished';
+      notifyListeners();
+    }
+  }
+
+  void stopReplay() {
+    _replayRunner?.stop();
+  }
+
+  void _copyReplaySurface(GiftfallReplaySurface surface) {
+    displayGrid = surface.displayGrid ?? displayGrid;
+    previousGrid = surface.previousGrid;
+    highlighted = surface.highlighted;
+    exploding = surface.exploding;
+    removedForCollapse = surface.removedForCollapse;
+    popups = surface.popups;
+    cue = surface.cue;
+    animToken = surface.animToken;
+    animDuration = surface.animDuration;
+    scatterPulse = surface.scatterPulse;
+    multiplierFly = surface.multiplierFly;
+    scatterCount = surface.scatterCount;
+    inFreeSpins = surface.inFreeSpins;
+    freeSpinsRemaining = surface.freeSpinsRemaining;
+    freeSpinsTotal = surface.freeSpinsTotal;
+    freeSpinCurrent = surface.freeSpinCurrent;
+    activeMultiplierSum = surface.activeMultiplierSum;
+    bannerText = surface.bannerText;
+    if (surface.statusText.isNotEmpty) statusText = surface.statusText;
+    displayedWin = surface.displayedWin;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    stopReplay();
+    super.dispose();
   }
 }

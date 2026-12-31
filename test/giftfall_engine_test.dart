@@ -138,6 +138,18 @@ void main() {
     expect(rtp, inInclusiveRange(0.88, 1.04));
   });
 
+  test('estimateRtp returns finite Monte Carlo stats', () {
+    final stats = GiftfallEngine.estimateRtp(
+      config: config,
+      sampleCount: 40,
+      seedPrefix: 'giftfall-rtp-smoke',
+    );
+    expect(stats['sampleCount'], 40);
+    expect(stats['actualRtpPercent'], inInclusiveRange(0, 400));
+    expect(stats['winRatePercent'], inInclusiveRange(0, 100));
+    expect(stats['avgMultiplier'], greaterThanOrEqualTo(0));
+  });
+
   test('HMAC rng is deterministic for the same cursor chain', () {
     final a = ProvablyFairRng(serverSeed: 's', clientSeed: 'c', nonce: 3);
     final b = ProvablyFairRng(serverSeed: 's', clientSeed: 'c', nonce: 3);

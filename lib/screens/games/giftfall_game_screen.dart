@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:terna/core/game_replay_models.dart';
+import 'package:terna/core/game_ui_config.dart';
 import 'package:terna/features/giftfall/view_models/giftfall_view_model.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/giftfall/giftfall_models.dart';
@@ -108,6 +110,7 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                   children: [
                     _TopBar(
                       vm: vm,
+                      uiConfig: vm.uiConfig,
                       onHistory: () => _openHistory(vm),
                       onInfo: () => _openInfo(vm),
                     ),
@@ -165,7 +168,7 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    _Controls(vm: vm),
+                    _Controls(vm: vm, uiConfig: vm.uiConfig),
                     const SizedBox(height: 10),
                   ],
                 ),
@@ -218,12 +221,77 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                       ),
                     ],
                   ),
+                  if (vm.uiConfig.showLiveReplays &&
+                      vm.legendaryReplays.isNotEmpty) ...[
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Big wins',
+                        style: TextStyle(
+                          color: Color(0xFFFBBF24),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      height: 132,
+                      child: ListView.builder(
+                        itemCount: vm.legendaryReplays.length,
+                        itemBuilder: (context, i) {
+                          final record = vm.legendaryReplays[i];
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              'x${record.multiplier.toStringAsFixed(2)}  win ${record.winAmount}',
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                            subtitle: Text(
+                              '#${record.nonce}  bet ${record.bet}',
+                              style: const TextStyle(color: Colors.white54),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextButton(
+                                  onPressed: vm.isBusy
+                                      ? null
+                                      : () {
+                                          Navigator.of(context).pop();
+                                          vm.playReplay(record);
+                                        },
+                                  child: Text(vm.uiConfig.replayButtonLabel),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.copy,
+                                      color: Colors.white54, size: 18),
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: record.toPrettyJson()),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const Divider(color: Color(0xFF2A3140)),
+                  ],
                   Expanded(
                     child: ListView.builder(
                       controller: controller,
                       itemCount: vm.history.length,
                       itemBuilder: (context, i) {
                         final round = vm.history[i];
+                        GameReplayRecord? matching;
+                        for (final r in vm.legendaryReplays) {
+                          if (r.roundId == round.roundId) {
+                            matching = r;
+                            break;
+                          }
+                        }
                         return ListTile(
                           dense: true,
                           title: Text(
@@ -234,15 +302,31 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                             'bet ${round.chargedAmount}  win ${round.winAmount}',
                             style: const TextStyle(color: Colors.white54),
                           ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.copy,
-                                color: Colors.white54, size: 18),
-                            onPressed: () async {
-                              await Clipboard.setData(
-                                ClipboardData(
-                                    text: vm.exportProofJson(single: round)),
-                              );
-                            },
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (matching != null &&
+                                  vm.uiConfig.showLiveReplays)
+                                TextButton(
+                                  onPressed: vm.isBusy
+                                      ? null
+                                      : () {
+                                          Navigator.of(context).pop();
+                                          vm.playReplay(matching!);
+                                        },
+                                  child: Text(vm.uiConfig.replayButtonLabel),
+                                ),
+                              IconButton(
+                                icon: const Icon(Icons.copy,
+                                    color: Colors.white54, size: 18),
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(
+                                        text: vm.exportProofJson(single: round)),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -378,11 +462,13 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
 
 class _TopBar extends StatelessWidget {
   final GiftfallViewModel vm;
+  final GameUiConfig uiConfig;
   final VoidCallback onHistory;
   final VoidCallback onInfo;
 
   const _TopBar({
     required this.vm,
+    required this.uiConfig,
     required this.onHistory,
     required this.onInfo,
   });
@@ -399,16 +485,60 @@ class _TopBar extends StatelessWidget {
                 color: Colors.white, size: 18),
           ),
           const Spacer(),
-          const Text(
-            'GIFTFALL',
-            style: TextStyle(
-              color: Color(0xFF4ADE80),
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.4,
-              fontSize: 17,
-            ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                uiConfig.title,
+                style: TextStyle(
+                  color: Color(uiConfig.primaryColorHex),
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.4,
+                  fontSize: 17,
+                ),
+              ),
+              if (uiConfig.subtitle.isNotEmpty)
+                Text(
+                  uiConfig.subtitle,
+                  style: const TextStyle(
+                    color: Colors.white38,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
           ),
           const Spacer(),
+          if (uiConfig.showRtpBadge)
+            Container(
+              margin: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF14532D),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Color(uiConfig.primaryColorHex)),
+              ),
+              child: Text(
+                'RTP ${uiConfig.displayRtpPercent.toStringAsFixed(1)}%',
+                style: TextStyle(
+                  color: Color(uiConfig.primaryColorHex),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 9,
+                ),
+              ),
+            ),
+          if (vm.isReplaying && vm.activeReplayLabel != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Text(
+                vm.activeReplayLabel!,
+                style: TextStyle(
+                  color: Color(uiConfig.accentColorHex),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 10,
+                ),
+              ),
+            ),
           IconButton(
             tooltip: 'Sound',
             onPressed: vm.toggleSound,
@@ -653,138 +783,142 @@ class _RoundStatusStrip extends StatelessWidget {
 
 class _Controls extends StatelessWidget {
   final GiftfallViewModel vm;
-  const _Controls({required this.vm});
+  final GameUiConfig uiConfig;
+  const _Controls({required this.vm, required this.uiConfig});
 
   @override
   Widget build(BuildContext context) {
     final boostCost = vm.chargedBet;
+    final primary = Color(uiConfig.primaryColorHex);
+    final accent = Color(uiConfig.accentColorHex);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         children: [
           Row(
             children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: vm.isBusy ? null : vm.toggleBonusBoost,
+              if (uiConfig.showBonusBoost)
+                Expanded(
+                  child: GestureDetector(
+                    onTap: vm.isBusy ? null : vm.toggleBonusBoost,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1A1F29),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: vm.bonusBoost
+                              ? primary
+                              : const Color(0xFF2A3140),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            vm.bonusBoost ? Icons.toggle_on : Icons.toggle_off,
+                            color: vm.bonusBoost ? primary : Colors.white38,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 4),
+                          const Expanded(
+                            child: Text(
+                              'Boost +25%',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (uiConfig.showBonusBoost) const SizedBox(width: 6),
+              if (uiConfig.showTurbo)
+                GestureDetector(
+                  onTap: vm.isBusy ? null : () => vm.setTurbo(!vm.isTurbo),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
+                        horizontal: 10, vertical: 9),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1A1F29),
+                      color: vm.isTurbo
+                          ? const Color(0xFF172554)
+                          : const Color(0xFF1A1F29),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: vm.bonusBoost
-                            ? const Color(0xFF4ADE80)
+                        color: vm.isTurbo
+                            ? const Color(0xFF38BDF8)
                             : const Color(0xFF2A3140),
                       ),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          vm.bonusBoost ? Icons.toggle_on : Icons.toggle_off,
-                          color: vm.bonusBoost
-                              ? const Color(0xFF4ADE80)
+                          Icons.bolt_rounded,
+                          size: 16,
+                          color: vm.isTurbo
+                              ? const Color(0xFF38BDF8)
                               : Colors.white38,
-                          size: 20,
                         ),
-                        const SizedBox(width: 4),
-                        const Expanded(
-                          child: Text(
-                            'Boost +25%',
-                            overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: 3),
+                        Text(
+                          'Turbo',
+                          style: TextStyle(
+                            color: vm.isTurbo
+                                ? const Color(0xFF7DD3FC)
+                                : Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (uiConfig.showTurbo) const SizedBox(width: 6),
+              if (uiConfig.showBuyBonus)
+                Expanded(
+                  child: GestureDetector(
+                    onTap: vm.isBusy ? null : () => vm.spin(buyBonus: true),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF3F2E0A),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: accent),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Buy bonus',
                             style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              color: accent,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 10,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              GestureDetector(
-                onTap: vm.isBusy ? null : () => vm.setTurbo(!vm.isTurbo),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: vm.isTurbo
-                        ? const Color(0xFF172554)
-                        : const Color(0xFF1A1F29),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: vm.isTurbo
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF2A3140),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.bolt_rounded,
-                        size: 16,
-                        color: vm.isTurbo
-                            ? const Color(0xFF38BDF8)
-                            : Colors.white38,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        'Turbo',
-                        style: TextStyle(
-                          color: vm.isTurbo
-                              ? const Color(0xFF7DD3FC)
-                              : Colors.white70,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: GestureDetector(
-                  onTap: vm.isBusy ? null : () => vm.spin(buyBonus: true),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF3F2E0A),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFFBBF24)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Buy bonus',
-                          style: TextStyle(
-                            color: Color(0xFFFBBF24),
-                            fontWeight: FontWeight.w800,
-                            fontSize: 10,
+                          Text(
+                            vm.currency == Currency.stars
+                                ? '${vm.buyBonusCost.round()} ⭐'
+                                : vm.buyBonusCost.toStringAsFixed(2),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                            ),
                           ),
-                        ),
-                        Text(
-                          vm.currency == Currency.stars
-                              ? '${vm.buyBonusCost.round()} ⭐'
-                              : vm.buyBonusCost.toStringAsFixed(2),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -869,8 +1003,8 @@ class _Controls extends StatelessWidget {
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
                       colors: vm.isBusy
-                          ? const [Color(0xFFFBBF24), Color(0xFFD97706)]
-                          : const [Color(0xFF4ADE80), Color(0xFF16A34A)],
+                          ? [accent, accent.withValues(alpha: 0.75)]
+                          : [primary, primary.withValues(alpha: 0.72)],
                     ),
                   ),
                   child: Column(
