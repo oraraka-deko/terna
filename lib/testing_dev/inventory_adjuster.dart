@@ -8,6 +8,7 @@ import 'package:terna/providers/inventory/user_inventory.dart'; // your provider
 import 'package:terna/screens/games/plinko_game_screen.dart';
 import 'package:terna/screens/games/tower_game_screen.dart';
 import 'package:terna/screens/games/upgrade_game_screen.dart';
+import 'package:terna/testing_dev/login_tg_win.dart';
 
 class InventoryTestScreen extends ConsumerWidget {
   const InventoryTestScreen({super.key});
@@ -102,10 +103,12 @@ class InventoryTestScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 24),
+          const _TelegramLoginTestPanel(),
+
+          const SizedBox(height: 24),
           const Text('Play Games', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
 
-        
           const SizedBox(height: 24),
           OutlinedButton(
             onPressed: () => notifier.setInventory(const UserInventory()),
@@ -205,6 +208,79 @@ class InventoryTestScreen extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
       ),
       child: Text(label),
+    );
+  }
+}
+
+class _TelegramLoginTestPanel extends StatefulWidget {
+  const _TelegramLoginTestPanel();
+
+  @override
+  State<_TelegramLoginTestPanel> createState() => _TelegramLoginTestPanelState();
+}
+
+class _TelegramLoginTestPanelState extends State<_TelegramLoginTestPanel> {
+  String _output = 'Press the button to run signInWithTelegramWindows().';
+  bool _running = false;
+
+  Future<void> _runTelegramLogin() async {
+    setState(() {
+      _running = true;
+      _output = 'Running… (browser + loopback, up to ~2 min)\n';
+    });
+    debugPrint('[TG login test] started');
+    try {
+      final result = await signInWithTelegramWindows();
+      if (!mounted) return;
+      setState(() => _output = result);
+      debugPrint('[TG login test] success: $result');
+    } catch (e, st) {
+      final message = 'Error: $e\n\n$st';
+      if (!mounted) return;
+      setState(() => _output = message);
+      debugPrint('[TG login test] $message');
+    } finally {
+      if (mounted) {
+        setState(() => _running = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Telegram Login (Windows)',
+          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: _running ? null : _runTelegramLogin,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF229ED9),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          child: Text(_running ? 'Waiting for login…' : 'Run signInWithTelegramWindows'),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          height: 180,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFF229ED9).withOpacity(0.4)),
+          ),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              _output,
+              style: const TextStyle(color: Colors.white70, fontFamily: 'monospace', fontSize: 12),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

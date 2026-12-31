@@ -9,12 +9,16 @@ class GiftShopDetailsModal extends StatelessWidget {
   final GiftItem item;
   final Currency currentCurrency;
   final ValueChanged<GiftItem> onBuy;
+  final ValueChanged<GiftItem>? onLuckyBuy;
+  final ValueChanged<GiftItem>? onUpgrade;
 
   const GiftShopDetailsModal({
     super.key,
     required this.item,
     required this.currentCurrency,
     required this.onBuy,
+    this.onLuckyBuy,
+    this.onUpgrade,
   });
 
   @override
@@ -181,6 +185,34 @@ class GiftShopDetailsModal extends StatelessWidget {
                         ],
                       ),
                       const Spacer(),
+                      if (onLuckyBuy != null)
+                        IconButton(
+                          tooltip: 'Lucky Buy',
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onLuckyBuy!(item);
+                          },
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                const Color(0xFF064E3B).withValues(alpha: 0.5),
+                            foregroundColor: const Color(0xFF6EE7B7),
+                          ),
+                          icon: const Icon(Icons.eco_rounded, size: 20),
+                        ),
+                      if (onUpgrade != null)
+                        IconButton(
+                          tooltip: 'Upgrade to this gift',
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onUpgrade!(item);
+                          },
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                const Color(0xFF581C87).withValues(alpha: 0.45),
+                            foregroundColor: const Color(0xFFE9D5FF),
+                          ),
+                          icon: const Icon(Icons.gps_fixed_rounded, size: 20),
+                        ),
 
                       // Primary Buy Button
                       ElevatedButton(

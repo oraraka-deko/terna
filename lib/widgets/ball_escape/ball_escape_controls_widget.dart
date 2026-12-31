@@ -56,7 +56,7 @@ class BallEscapeControlsWidget extends StatelessWidget {
     }
   }
 
-//  String get _currencySymbol => currency == Currency.gram ? 'TON' : '★';
+//  String get _currencySymbol => currency == Currency.gram ? 'TON' : '⭐';
   String get _formattedBet => currency == Currency.gram ? betAmount.toStringAsFixed(2) : betAmount.toInt().toString();
 
   @override
@@ -212,7 +212,7 @@ class BallEscapeControlsWidget extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        // 3. Bet Stepper Row (- , ★ 10 , + , x2 , MAX)
+        // 3. Bet Stepper Row (- , ⭐ 10 , + , x2 , MAX)
         Row(
           children: [
             // Minus Button
@@ -237,7 +237,7 @@ class BallEscapeControlsWidget extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        currency == Currency.gram ? '💎' : '★',
+                        currency == Currency.gram ? '💎' : '⭐',
                         style: TextStyle(
                           color: currency == Currency.gram ? const Color(0xFF0098EA) : const Color(0xFFFBBF24),
                           fontSize: 15,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:terna/models/assets_type.dart';
+import 'package:terna/models/gifts/gift_item.dart';
 import 'package:terna/providers/inventory/user_inventory.dart';
 import '../../features/upgrade_game/view_models/upgrade_game_view_model.dart';
 import '../../services/upgrade_game/upgrade_gifts_repository.dart';
@@ -17,7 +18,14 @@ import '../../widgets/upgrade_game/upgrade_wheel_widget.dart';
 class UpgradeGameScreen extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
 
-  const UpgradeGameScreen({super.key, this.onBack});
+  /// When opened from Gift Shop, pre-select this catalog gift as upgrade target.
+  final GiftItem? initialTargetGift;
+
+  const UpgradeGameScreen({
+    super.key,
+    this.onBack,
+    this.initialTargetGift,
+  });
 
   @override
   ConsumerState<UpgradeGameScreen> createState() => _UpgradeGameScreenState();
@@ -50,6 +58,7 @@ class _UpgradeGameScreenState extends ConsumerState<UpgradeGameScreen>
       repository: UpgradeGiftsRepository(),
       vsync: this,
       inventory: inv,
+      initialTargetGift: widget.initialTargetGift,
       onInventoryChanged: (updated) {
         ref.read(userInventoryProvider.notifier).setInventory(updated);
       },

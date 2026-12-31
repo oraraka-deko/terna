@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/giftfall/giftfall_models.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
+import 'package:terna/services/giftfall/giftfall_audio_service.dart';
 import 'package:terna/services/giftfall/giftfall_config_loader.dart';
 import 'package:terna/services/giftfall/giftfall_engine.dart';
 import 'package:terna/services/giftfall/provably_fair_rng.dart';
@@ -12,7 +13,8 @@ import 'package:terna/services/giftfall/provably_fair_rng.dart';
 class GiftfallViewModel extends ChangeNotifier {
   UserInventory inventory;
   final UserInventory Function() readInventory;
-  final Future<void> Function({int starsDelta, double gramDelta}) applyBalanceDelta;
+  final Future<void> Function({int starsDelta, double gramDelta})
+      applyBalanceDelta;
 
   GiftfallConfig? config;
   GiftfallEngine? engine;
@@ -46,8 +48,16 @@ class GiftfallViewModel extends ChangeNotifier {
   int scatterCount = 0;
 
   bool isBusy = false;
+  bool skipRequested = false;
+
   bool inFreeSpins = false;
   int freeSpinsRemaining = 0;
+  int freeSpinsTotal = 0;
+  int freeSpinCurrent = 0;
+  double bonusHouseWin = 0;
+  int activeMultiplierSum = 0;
+  String? bannerText;
+
   double lastWin = 0;
   double displayedWin = 0;
   String statusText = 'Place a bet and spin';
@@ -76,17 +86,20 @@ class GiftfallViewModel extends ChangeNotifier {
     final cfg = config;
     if (cfg == null) return currency == Currency.stars ? 10 : 0.2;
     if (currency == Currency.stars) {
-      return cfg.betOptionsStars[starsBetIndex.clamp(0, cfg.betOptionsStars.length - 1)]
+      return cfg.betOptionsStars[
+              starsBetIndex.clamp(0, cfg.betOptionsStars.length - 1)]
           .toDouble();
     }
-    return cfg.betOptionsGram[gramBetIndex.clamp(0, cfg.betOptionsGram.length - 1)];
+    return cfg.betOptionsGram[
+        gramBetIndex.clamp(0, cfg.betOptionsGram.length - 1)];
   }
 
   double get chargedBet {
     final cfg = config;
     if (cfg == null) return baseBet;
     if (bonusBoost) {
-      return double.parse((baseBet * cfg.bonusBoostCostMultiplier).toStringAsFixed(4));
+      return double.parse(
+          (baseBet * cfg.bonusBoostCostMultiplier).toStringAsFixed(4));
     }
     return baseBet;
   }
@@ -94,7 +107,8 @@ class GiftfallViewModel extends ChangeNotifier {
   double get buyBonusCost {
     final cfg = config;
     if (cfg == null) return baseBet * 100;
-    return double.parse((baseBet * cfg.buyBonusCostMultiplier).toStringAsFixed(4));
+    return double.parse(
+        (baseBet * cfg.buyBonusCostMultiplier).toStringAsFixed(4));
   }
 
   double get balance {
@@ -103,6 +117,8 @@ class GiftfallViewModel extends ChangeNotifier {
         ? current.starsBalance.toDouble()
         : current.gramBalance;
   }
+
+  bool get isTurbo => speed == GiftfallSpeed.turbo;
 
   Duration scaled(int ms) {
     final scaledMs = (ms * speed.durationScale).round().clamp(40, 4000);
@@ -113,15 +129,18 @@ class GiftfallViewModel extends ChangeNotifier {
     try {
       config = await GiftfallConfigLoader.load();
       engine = GiftfallEngine(config!);
-      displayGrid = engine!.playRound(
-        rng: ProvablyFairRng(
-          serverSeed: 'giftfall-preview',
-          clientSeed: 'preview',
-          nonce: 0,
-        ),
-        baseBet: 1,
-        mode: GiftfallSpinMode.normal,
-      ).baseSpin.initialGrid;
+      displayGrid = engine!
+          .playRound(
+            rng: ProvablyFairRng(
+              serverSeed: 'giftfall-preview',
+              clientSeed: 'preview',
+              nonce: 0,
+            ),
+            baseBet: 1,
+            mode: GiftfallSpinMode.normal,
+          )
+          .baseSpin
+          .initialGrid;
       scatterCount = _countScatters(displayGrid!);
       isLoading = false;
     } catch (e) {
@@ -134,27 +153,45 @@ class GiftfallViewModel extends ChangeNotifier {
   void setCurrency(Currency value) {
     if (isBusy) return;
     currency = value;
+    GiftfallAudioService.click();
     notifyListeners();
   }
 
   void cycleSpeed() {
     speed = speed.next;
+    GiftfallAudioService.click();
+    notifyListeners();
+  }
+
+  void setTurbo(bool enabled) {
+    if (isBusy) return;
+    speed = enabled ? GiftfallSpeed.turbo : GiftfallSpeed.normal;
+    GiftfallAudioService.click();
+    notifyListeners();
+  }
+
+  void toggleSound() {
+    GiftfallAudioService.toggleSound();
     notifyListeners();
   }
 
   void changeBet(int delta) {
     if (isBusy || config == null) return;
     if (currency == Currency.stars) {
-      starsBetIndex = (starsBetIndex + delta).clamp(0, config!.betOptionsStars.length - 1);
+      starsBetIndex =
+          (starsBetIndex + delta).clamp(0, config!.betOptionsStars.length - 1);
     } else {
-      gramBetIndex = (gramBetIndex + delta).clamp(0, config!.betOptionsGram.length - 1);
+      gramBetIndex =
+          (gramBetIndex + delta).clamp(0, config!.betOptionsGram.length - 1);
     }
+    GiftfallAudioService.click();
     notifyListeners();
   }
 
   void toggleBonusBoost() {
     if (isBusy) return;
     bonusBoost = !bonusBoost;
+    GiftfallAudioService.click();
     notifyListeners();
   }
 
@@ -174,6 +211,16 @@ class GiftfallViewModel extends ChangeNotifier {
     if (isBusy) return;
     _rotateSeeds(revealPrevious: true);
     notifyListeners();
+  }
+
+  void onPrimarySpinTap() {
+    if (isBusy) {
+      skipRequested = true;
+      GiftfallAudioService.click();
+      notifyListeners();
+      return;
+    }
+    unawaited(spin());
   }
 
   void _rotateSeeds({required bool revealPrevious}) {
@@ -200,8 +247,16 @@ class GiftfallViewModel extends ChangeNotifier {
     }
 
     isBusy = true;
+    skipRequested = false;
     lastWin = 0;
     displayedWin = 0;
+    bonusHouseWin = 0;
+    activeMultiplierSum = 0;
+    bannerText = null;
+    inFreeSpins = false;
+    freeSpinsRemaining = 0;
+    freeSpinsTotal = 0;
+    freeSpinCurrent = 0;
     highlighted = {};
     exploding = {};
     popups = [];
@@ -239,25 +294,44 @@ class GiftfallViewModel extends ChangeNotifier {
 
     if (result.freeSpins.isNotEmpty) {
       inFreeSpins = true;
+      freeSpinsTotal = result.baseSpin.freeSpinsAwarded;
       freeSpinsRemaining = result.baseSpin.freeSpinsAwarded;
-      statusText = 'Free spins: $freeSpinsRemaining';
+      freeSpinCurrent = 0;
+      bonusHouseWin = 0;
+      bannerText = 'BONUS HOUSE  +$freeSpinsTotal SPINS';
+      statusText = 'Free Spins Unlocked';
+      GiftfallAudioService.bonusTrigger();
       notifyListeners();
-      await Future<void>.delayed(scaled(700));
+      await _wait(750);
+      bannerText = null;
 
       for (final fs in result.freeSpins) {
+        freeSpinCurrent++;
         freeSpinsRemaining = (freeSpinsRemaining - 1).clamp(0, 999);
-        statusText = 'Free spin  •  $freeSpinsRemaining left';
+        statusText = 'Free Spin $freeSpinCurrent / $freeSpinsTotal';
         notifyListeners();
+
         await _animateSpin(fs, freeSpin: true);
-        totalWin += fs.totalMultiplier * baseBet;
+
+        final spinWin = fs.totalMultiplier * baseBet;
+        bonusHouseWin += spinWin;
+        totalWin += spinWin;
         displayedWin = totalWin;
+        if (fs.multiplierSum > 0) {
+          activeMultiplierSum = fs.multiplierSum;
+        }
+
         if (fs.freeSpinsRetriggered > 0) {
+          freeSpinsTotal += fs.freeSpinsRetriggered;
           freeSpinsRemaining += fs.freeSpinsRetriggered;
-          statusText = '+${fs.freeSpinsRetriggered} free spins';
+          bannerText = '+${fs.freeSpinsRetriggered} FREE SPINS!';
+          GiftfallAudioService.bonusTrigger();
           notifyListeners();
-          await Future<void>.delayed(scaled(600));
+          await _wait(650);
+          bannerText = null;
         }
       }
+
       inFreeSpins = false;
       freeSpinsRemaining = 0;
     }
@@ -267,6 +341,10 @@ class GiftfallViewModel extends ChangeNotifier {
     if (lastWin > 0) {
       await _credit(lastWin);
       statusText = 'Win ${_formatAmount(lastWin)}';
+      if (lastWin >= baseBet * 10) {
+        bannerText = 'BIG WIN!  +${_formatAmount(lastWin)}';
+        GiftfallAudioService.bigWin();
+      }
     } else {
       statusText = 'No win';
     }
@@ -289,13 +367,16 @@ class GiftfallViewModel extends ChangeNotifier {
     exploding = {};
     popups = [];
     scatterPulse = scatterCount >= 3;
+    skipRequested = false;
     isBusy = false;
     notifyListeners();
 
     if (autoSpin && autoSpinsLeft > 0) {
       autoSpinsLeft--;
       final hitBonus = result.freeSpins.isNotEmpty;
-      if (autoSpinsLeft <= 0 || (autoStopOnBonus && hitBonus) || balance < chargedBet) {
+      if (autoSpinsLeft <= 0 ||
+          (autoStopOnBonus && hitBonus) ||
+          balance < chargedBet) {
         autoSpin = false;
         autoSpinsLeft = 0;
         notifyListeners();
@@ -310,6 +391,7 @@ class GiftfallViewModel extends ChangeNotifier {
     if (isBusy) return;
     autoSpin = true;
     autoSpinsLeft = count;
+    GiftfallAudioService.click();
     notifyListeners();
     await spin();
   }
@@ -317,47 +399,66 @@ class GiftfallViewModel extends ChangeNotifier {
   void stopAuto() {
     autoSpin = false;
     autoSpinsLeft = 0;
+    GiftfallAudioService.click();
     notifyListeners();
+  }
+
+  Future<void> _wait(int ms) async {
+    final d = skipRequested ? const Duration(milliseconds: 50) : scaled(ms);
+    await Future<void>.delayed(d);
   }
 
   Future<void> _playCue(GiftfallAnimCue next, int ms) async {
     cue = next;
-    animDuration = scaled(ms);
+    animDuration =
+        skipRequested ? const Duration(milliseconds: 60) : scaled(ms);
     animToken++;
     notifyListeners();
     await Future<void>.delayed(animDuration);
   }
 
-  Future<void> _animateSpin(GiftfallSpinResult spin, {required bool freeSpin}) async {
+  Future<void> _animateSpin(
+    GiftfallSpinResult spin, {
+    required bool freeSpin,
+  }) async {
     previousGrid = displayGrid;
     highlighted = {};
     exploding = {};
     popups = [];
     scatterPulse = false;
     multiplierFly = false;
-    await _playCue(GiftfallAnimCue.dropOut, 420);
+
+    GiftfallAudioService.spinStart();
+    await _playCue(GiftfallAnimCue.dropOut, 380);
 
     displayGrid = spin.initialGrid;
     scatterCount = spin.scatterCount;
     previousGrid = null;
-    await _playCue(GiftfallAnimCue.dropIn, 720);
+    await _playCue(GiftfallAnimCue.dropIn, 640);
+    GiftfallAudioService.tileLand(2);
 
     if (scatterCount >= 1) {
       scatterPulse = scatterCount >= 3;
-      await _playCue(GiftfallAnimCue.scatterPulse, scatterCount >= 3 ? 420 : 260);
+      if (scatterCount >= 3) {
+        GiftfallAudioService.scatterHit(scatterCount);
+      }
+      await _playCue(
+          GiftfallAnimCue.scatterPulse, scatterCount >= 3 ? 400 : 220);
       scatterPulse = scatterCount >= 3;
     }
 
-    var runningWin = 0.0;
-    for (final step in spin.tumbleSteps) {
+    var runningWin = inFreeSpins ? bonusHouseWin : 0.0;
+    for (var i = 0; i < spin.tumbleSteps.length; i++) {
+      final step = spin.tumbleSteps[i];
       displayGrid = step.gridBefore;
       highlighted = step.removedPositions.toSet();
       exploding = {};
       popups = _popupsFor(step);
-      await _playCue(GiftfallAnimCue.highlight, 350);
+      await _playCue(GiftfallAnimCue.highlight, 320);
 
       exploding = step.removedPositions.toSet();
-      await _playCue(GiftfallAnimCue.explode, 250);
+      GiftfallAudioService.tumblePop(i);
+      await _playCue(GiftfallAnimCue.explode, 240);
 
       runningWin += step.stepPayoutMultiplier * baseBet;
       displayedWin = runningWin;
@@ -367,16 +468,18 @@ class GiftfallViewModel extends ChangeNotifier {
       highlighted = {};
       exploding = {};
       scatterCount = _countScatters(step.gridAfter);
-      await _playCue(GiftfallAnimCue.collapse, 560);
+      await _playCue(GiftfallAnimCue.collapse, 500);
       popups = [];
-      await Future<void>.delayed(scaled(200));
+      await _wait(160);
     }
 
     displayGrid = spin.finalGrid;
     scatterCount = spin.scatterCount;
     if (freeSpin && spin.multiplierSum > 0 && spin.tumblePayMultiplier > 0) {
+      activeMultiplierSum = spin.multiplierSum;
       multiplierFly = true;
-      await _playCue(GiftfallAnimCue.multiplierFly, 480);
+      GiftfallAudioService.multiplierCharge(spin.multiplierSum);
+      await _playCue(GiftfallAnimCue.multiplierFly, 520);
       multiplierFly = false;
     }
 
@@ -500,7 +603,7 @@ class GiftfallViewModel extends ChangeNotifier {
   }
 
   String _formatAmount(double value) {
-    if (currency == Currency.stars) return '${value.round()} ★';
+    if (currency == Currency.stars) return '${value.round()} ⭐';
     return '${value.toStringAsFixed(2)} GRAM';
   }
 }

@@ -348,7 +348,7 @@ class _SettingsHeaderDelegate extends SliverPersistentHeaderDelegate {
                   ),
                 ),
 
-                // Scrolled-Up Collapsed Title: "Dinosaur ★"
+                // Scrolled-Up Collapsed Title: "Dinosaur ⭐"
                 if (isFullyCollapsed)
                   const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -364,7 +364,7 @@ class _SettingsHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
                       SizedBox(width: 4),
                       Text(
-                        '★',
+                        '⭐',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
@@ -434,7 +434,7 @@ class _SettingsHeaderDelegate extends SliverPersistentHeaderDelegate {
 
                     const SizedBox(height: 10),
 
-                    // Dinosaur ★
+                    // Dinosaur ⭐
                     const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -449,7 +449,7 @@ class _SettingsHeaderDelegate extends SliverPersistentHeaderDelegate {
                         ),
                         SizedBox(width: 4),
                         Text(
-                          '★',
+                          '⭐',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,

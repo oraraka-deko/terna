@@ -27,5 +27,23 @@ class GiftShopAudioService {
       audio_impl.playShopSuccessWeb();
     }
   }
+
+  static void playBetPlaced() {
+    if (kIsWeb) {
+      audio_impl.playShopBeepWeb(frequency: 440, duration: 0.12, gain: 0.14);
+    }
+  }
+
+  static void playBetClosed() {
+    if (kIsWeb) {
+      audio_impl.playShopBeepWeb(frequency: 220, duration: 0.18, gain: 0.12);
+    }
+  }
+
+  static void playReelTick() {
+    if (kIsWeb) {
+      audio_impl.playShopBeepWeb(frequency: 900, duration: 0.02, gain: 0.06);
+    }
+  }
 }
 

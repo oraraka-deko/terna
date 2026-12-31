@@ -108,7 +108,7 @@ class _ProfileInfoScreenState extends State<ProfileInfoScreen> {
                             ),
                             const SizedBox(width: 5),
                             if (isPersonal)
-                              const Text('★', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold))
+                              const Text('⭐', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold))
                             else ...[
                               Image.asset(AppAssets.giftSampleGold, width: 16, height: 16),
                               const SizedBox(width: 4),

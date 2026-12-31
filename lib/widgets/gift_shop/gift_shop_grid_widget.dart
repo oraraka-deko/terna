@@ -12,6 +12,8 @@ class GiftShopGridWidget extends StatelessWidget {
   final GiftShopViewMode viewMode;
   final ValueChanged<GiftItem> onBuy;
   final ValueChanged<GiftItem> onDetails;
+  final ValueChanged<GiftItem> onLuckyBuy;
+  final ValueChanged<GiftItem> onUpgrade;
   final VoidCallback onResetFilters;
 
   const GiftShopGridWidget({
@@ -21,6 +23,8 @@ class GiftShopGridWidget extends StatelessWidget {
     required this.viewMode,
     required this.onBuy,
     required this.onDetails,
+    required this.onLuckyBuy,
+    required this.onUpgrade,
     required this.onResetFilters,
   });
 
@@ -86,6 +90,8 @@ class GiftShopGridWidget extends StatelessWidget {
                   currentCurrency: currentCurrency,
                   onBuy: () => onBuy(item),
                   onDetails: () => onDetails(item),
+                  onLuckyBuy: () => onLuckyBuy(item),
+                  onUpgrade: () => onUpgrade(item),
                 ),
               );
             },
@@ -140,6 +146,8 @@ class GiftShopGridWidget extends StatelessWidget {
               currentCurrency: currentCurrency,
               onBuy: () => onBuy(item),
               onDetails: () => onDetails(item),
+              onLuckyBuy: () => onLuckyBuy(item),
+              onUpgrade: () => onUpgrade(item),
             );
           },
         );

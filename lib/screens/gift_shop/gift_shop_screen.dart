@@ -15,6 +15,8 @@ import '../../widgets/gift_shop/gift_shop_bottom_nav_widget.dart';
 import '../../widgets/gift_shop/gift_shop_collection_sheet.dart';
 import '../../widgets/gift_shop/gift_shop_details_modal.dart';
 import '../../widgets/gift_shop/gift_shop_my_gifts_widget.dart';
+import '../../widgets/gift_shop/lucky_roulette_modal.dart';
+import '../games/upgrade_game_screen.dart';
 
 /// Main screen for the Gift Shop App Item.
 /// Features high modularity with independent layer widgets, responsive layout,
@@ -67,8 +69,36 @@ class _GiftShopScreenState extends ConsumerState<GiftShopScreen> {
           onBuy: (selectedItem) {
             _handlePurchase(selectedItem);
           },
+          onLuckyBuy: _openLuckyBuy,
+          onUpgrade: _openUpgrade,
         );
       },
+    );
+  }
+
+  void _openUpgrade(GiftItem item) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => UpgradeGameScreen(initialTargetGift: item),
+      ),
+    );
+  }
+
+  void _openLuckyBuy(GiftItem item) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.85),
+      builder: (ctx) => AnimatedBuilder(
+        animation: _viewModel,
+        builder: (context, _) => LuckyRouletteModal(
+          gift: item,
+          initialCurrency: _viewModel.filterState.currency,
+          inventory: _viewModel.userInventory,
+          onSpin: _viewModel.spinLuckyBuy,
+        ),
+      ),
     );
   }
 
@@ -177,6 +207,10 @@ class _GiftShopScreenState extends ConsumerState<GiftShopScreen> {
                           ? GiftShopMyGiftsWidget(
                               inventory: _viewModel.userInventory,
                               onGiftTap: _openDetailsModal,
+                              onSell: (gift, currency) {
+                                _viewModel.sellGift(gift, currency);
+                              },
+                              onOpenShop: () => _viewModel.setBottomNavIndex(1),
                             )
                           : _buildStoreView(activeCollection),
                     ),
@@ -263,6 +297,8 @@ class _GiftShopScreenState extends ConsumerState<GiftShopScreen> {
             viewMode: _viewModel.filterState.viewMode,
             onBuy: _handlePurchase,
             onDetails: _openDetailsModal,
+            onLuckyBuy: _openLuckyBuy,
+            onUpgrade: _openUpgrade,
             onResetFilters: _viewModel.clearAllFilters,
           ),
         ],

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/providers/inventory/user_inventory.dart';
 import 'package:terna/screens/app_drawer_screen.dart';
+import 'package:terna/screens/landing_splash_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 // import 'package:flutter_telegram_miniapp/flutter_telegram_miniapp.dart';
@@ -88,8 +89,10 @@ Widget build(BuildContext context, WidgetRef ref) {
       error: (error, stack) => Center(
         child: Text('Error: $error'),
       ),
-      data: (inventory) => AppDrawerScreen(
-        inv: inventory,
+      data: (inventory) => LandingSplashScreen(
+        child: AppDrawerScreen(
+          inv: inventory,
+        ),
       ),
     ),
   );

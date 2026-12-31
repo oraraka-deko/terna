@@ -45,11 +45,11 @@ class NameWithBadgesRow extends StatelessWidget {
           ),
         ),
 
-        // Star badge (e.g., Cat ★, Dinosaur ★, Pepe ★)
+        // Star badge (e.g., Cat ⭐, Dinosaur ⭐, Pepe ⭐)
         if (hasStar) ...[
           const SizedBox(width: 4),
           Text(
-            '★',
+            '⭐',
             style: TextStyle(
               color: starColor,
               fontSize: 14,

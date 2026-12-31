@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/gifts/gift_item.dart';
-import '../../models/gift_shop/gift_shop_models.dart';
+import '../../services/gift_shop/gift_shop_audio_service.dart';
 import '../upgrade_game/gift_visual_widget.dart';
 
 /// Single Gift Card widget:
 /// - Squircle container with custom gradient backdrop
-/// - Clover & pickaxe badges in top-left
+/// - Clover (lucky buy) & upgrade shortcuts in top corners
 /// - Interactive optimization: uses static image by default, and plays Lottie .tgs
 ///   animation automatically when mouse hovers or user touches the card.
 /// - Opens full animated details view on tap.
-/// - Blue price pill and padlock action button.
+/// - Blue price pill for direct purchase.
 class GiftShopCardWidget extends StatefulWidget {
   final GiftItem item;
   final Currency currentCurrency;
   final VoidCallback onBuy;
   final VoidCallback onDetails;
+  final VoidCallback onLuckyBuy;
+  final VoidCallback onUpgrade;
 
   const GiftShopCardWidget({
     super.key,
@@ -23,6 +25,8 @@ class GiftShopCardWidget extends StatefulWidget {
     required this.currentCurrency,
     required this.onBuy,
     required this.onDetails,
+    required this.onLuckyBuy,
+    required this.onUpgrade,
   });
 
   @override
@@ -73,7 +77,6 @@ class _GiftShopCardWidgetState extends State<GiftShopCardWidget> {
           clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
-              // Subtle background radial highlight
               Positioned(
                 top: -20,
                 right: -20,
@@ -87,52 +90,30 @@ class _GiftShopCardWidgetState extends State<GiftShopCardWidget> {
                 ),
               ),
 
-              // Card content
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Top badges row (Clover & Pickaxe)
                     Row(
                       children: [
-                        if (item.hasCloverBadge)
-                          Container(
-                            width: 22,
-                            height: 22,
-                            margin: const EdgeInsets.only(right: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF22C55E).withValues(alpha: 0.85),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.eco_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        if (item.hasPickaxeBadge)
-                          Container(
-                            width: 22,
-                            height: 22,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF8B5CF6).withValues(alpha: 0.85),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.hardware_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
+                        _GameShortcutButton(
+                          icon: Icons.eco_rounded,
+                          tooltip: 'Lucky Buy',
+                          accent: const Color(0xFF34D399),
+                          onTap: () {
+                            GiftShopAudioService.playTap();
+                            widget.onLuckyBuy();
+                          },
+                        ),
                         const Spacer(),
                         if (item.releaseTag != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFEF4444).withValues(alpha: 0.85),
                               borderRadius: BorderRadius.circular(8),
@@ -146,10 +127,18 @@ class _GiftShopCardWidgetState extends State<GiftShopCardWidget> {
                               ),
                             ),
                           ),
+                        const Spacer(),
+                        _GameShortcutButton(
+                          icon: Icons.gps_fixed_rounded,
+                          tooltip: 'Upgrade to this gift',
+                          accent: const Color(0xFFC084FC),
+                          onTap: () {
+                            GiftShopAudioService.playTap();
+                            widget.onUpgrade();
+                          },
+                        ),
                       ],
                     ),
-
-                    // Gift visual: Plays animation ONLY when hovered/touched, else uses static image
                     Expanded(
                       child: Center(
                         child: GiftVisualWidget(
@@ -160,10 +149,7 @@ class _GiftShopCardWidgetState extends State<GiftShopCardWidget> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 6),
-
-                    // Gift Title
                     Text(
                       item.name,
                       maxLines: 1,
@@ -175,10 +161,7 @@ class _GiftShopCardWidgetState extends State<GiftShopCardWidget> {
                         letterSpacing: -0.2,
                       ),
                     ),
-
                     const SizedBox(height: 2),
-
-                    // Serial / Edition Number (e.g. #135966)
                     Text(
                       item.editionNumber,
                       style: TextStyle(
@@ -187,85 +170,96 @@ class _GiftShopCardWidgetState extends State<GiftShopCardWidget> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-
                     const SizedBox(height: 8),
-
-                    // Bottom action row: Blue price pill + Lock button
-                    Row(
-                      children: [
-                        // Blue price button
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: widget.onBuy,
-                            child: Container(
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1E88E5),
-                                borderRadius: BorderRadius.circular(17),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF1E88E5).withValues(alpha: 0.35),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    widget.currentCurrency == Currency.stars
-                                        ? '${item.priceStars}'
-                                        : item.priceGram.toStringAsFixed(2),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    widget.currentCurrency == Currency.stars
-                                        ? Icons.star_rounded
-                                        : Icons.diamond_rounded,
-                                    color: widget.currentCurrency == Currency.stars
-                                        ? const Color(0xFFFBBF24)
-                                        : Colors.white,
-                                    size: 14,
-                                  ),
-                                ],
+                    GestureDetector(
+                      onTap: widget.onBuy,
+                      child: Container(
+                        height: 34,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E88E5),
+                          borderRadius: BorderRadius.circular(17),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF1E88E5).withValues(alpha: 0.35),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              widget.currentCurrency == Currency.stars
+                                  ? '${item.priceStars}'
+                                  : item.priceGram.toStringAsFixed(2),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-
-                        // Lock / Padlock action button
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.28),
-                            borderRadius: BorderRadius.circular(17),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.1),
+                            const SizedBox(width: 4),
+                            Icon(
+                              widget.currentCurrency == Currency.stars
+                                  ? Icons.star_rounded
+                                  : Icons.diamond_rounded,
+                              color: widget.currentCurrency == Currency.stars
+                                  ? const Color(0xFFFBBF24)
+                                  : Colors.white,
+                              size: 14,
                             ),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.lock_outline_rounded,
-                              color: Colors.white70,
-                              size: 16,
-                            ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GameShortcutButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _GameShortcutButton({
+    required this.icon,
+    required this.tooltip,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: accent.withValues(alpha: 0.45)),
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: 0.15),
+                blurRadius: 8,
+              ),
+            ],
+          ),
+          child: Icon(icon, size: 15, color: accent),
         ),
       ),
     );

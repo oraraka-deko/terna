@@ -139,7 +139,7 @@ class _PersonalChatScreenState extends State<PersonalChatScreen> {
             ),
           ),
 
-          // Center Pill: "Cat ★" + "last seen just now"
+          // Center Pill: "Cat ⭐" + "last seen just now"
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -173,7 +173,7 @@ class _PersonalChatScreenState extends State<PersonalChatScreen> {
                               ),
                               SizedBox(width: 4),
                               Text(
-                                '★',
+                                '⭐',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,

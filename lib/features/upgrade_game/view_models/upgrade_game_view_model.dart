@@ -14,6 +14,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
   final UpgradeGiftsRepository repository;
   final TickerProvider vsync;
   final void Function(UserInventory) onInventoryChanged; // new
+  final GiftItem? initialTargetGift;
 
   UserInventory inventory; // no longer a hardcoded default
 
@@ -22,6 +23,7 @@ class UpgradeGameViewModel extends ChangeNotifier {
     required this.vsync,
     required this.inventory,
     required this.onInventoryChanged,
+    this.initialTargetGift,
   });
   Currency currency = Currency.gram;
   bool isDemoMode = false;
@@ -56,8 +58,12 @@ class UpgradeGameViewModel extends ChangeNotifier {
       catalogGifts = await repository.loadCatalog();
     //  final inventory = ref.watch(userInventoryProvider);
 
-      if (catalogGifts.isNotEmpty) {
-        // Default target gift: one with price_stars >= 100 or the first one
+      if (initialTargetGift != null) {
+        selectedTargetGift = catalogGifts.firstWhere(
+          (g) => g.giftId == initialTargetGift!.giftId,
+          orElse: () => initialTargetGift!,
+        );
+      } else if (catalogGifts.isNotEmpty) {
         selectedTargetGift = catalogGifts.firstWhere(
           (g) => g.priceStars >= 100,
           orElse: () => catalogGifts.first,

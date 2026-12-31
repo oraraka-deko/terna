@@ -1032,7 +1032,7 @@ class _MinesArenaGameScreenState extends ConsumerState<MinesArenaGameScreen>
                   const SizedBox(width: 6),
                   _buildCurrencyPill(
                     label: 'Stars',
-                    icon: '★',
+                    icon: '⭐',
                     isSelected: _selectedCurrency == Currency.stars,
                     onTap: isPlaying
                         ? null

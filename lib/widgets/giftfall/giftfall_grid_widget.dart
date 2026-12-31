@@ -17,6 +17,9 @@ class GiftfallGridWidget extends StatefulWidget {
   final bool scatterPulse;
   final int scatterCount;
   final bool multiplierFly;
+  final int activeMultiplierSum;
+  final bool inFreeSpins;
+  final String? bannerText;
 
   const GiftfallGridWidget({
     super.key,
@@ -33,6 +36,9 @@ class GiftfallGridWidget extends StatefulWidget {
     required this.scatterPulse,
     required this.scatterCount,
     required this.multiplierFly,
+    this.activeMultiplierSum = 0,
+    this.inFreeSpins = false,
+    this.bannerText,
   });
 
   @override
@@ -113,10 +119,16 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
       builder: (context, _) {
         final t = _controller.value;
         final pulse = widget.scatterPulse
-            ? 1.0 + 0.03 * math.sin(t * math.pi * 2)
+            ? 1.0 + 0.025 * math.sin(t * math.pi * 2)
             : 1.0;
         final collapseDy =
             widget.cue == GiftfallAnimCue.collapse ? _collapseStartDy() : null;
+
+        final borderColor = widget.inFreeSpins
+            ? const Color(0xFFC084FC)
+            : (widget.scatterCount >= 3
+                ? const Color(0xFF22D3EE)
+                : const Color(0xFF2A3140));
 
         return Transform.scale(
           scale: pulse,
@@ -126,10 +138,17 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
               color: const Color(0xFF141820),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: widget.scatterCount >= 3
-                    ? const Color(0xFF22D3EE)
-                    : const Color(0xFF2A3140),
+                color: borderColor,
+                width: widget.inFreeSpins ? 2.2 : 1.2,
               ),
+              boxShadow: widget.inFreeSpins
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFF9333EA).withValues(alpha: 0.35),
+                        blurRadius: 18,
+                      ),
+                    ]
+                  : null,
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -156,24 +175,93 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
                         ),
                       for (final popup in widget.popups)
                         Positioned(
-                          left: popup.xFrac * constraints.maxWidth - 36,
-                          top: popup.yFrac * height - 16 - (22 * t),
+                          left: (popup.xFrac * constraints.maxWidth - 42)
+                              .clamp(4.0, constraints.maxWidth - 96),
+                          top: (popup.yFrac * height - 18 - (20 * t))
+                              .clamp(4.0, height - 28),
                           child: Opacity(
-                            opacity: (1.0 - t * 0.2).clamp(0.0, 1.0),
-                            child: Text(
-                              popup.text,
-                              style: TextStyle(
-                                color: switch (popup.color) {
-                                  ColorHint.gold => const Color(0xFFFBBF24),
-                                  ColorHint.cyan => const Color(0xFF67E8F9),
-                                  ColorHint.lime => const Color(0xFFA3E635),
-                                  ColorHint.pink => const Color(0xFFF472B6),
-                                },
-                                fontWeight: FontWeight.w900,
-                                fontSize: 13,
-                                shadows: const [
-                                  Shadow(color: Colors.black, blurRadius: 6),
+                            opacity: (1.0 - t * 0.15).clamp(0.0, 1.0),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.8),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: _popupColor(popup.color),
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Text(
+                                popup.text,
+                                style: TextStyle(
+                                  color: _popupColor(popup.color),
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (widget.multiplierFly &&
+                          widget.activeMultiplierSum > 0)
+                        Center(
+                          child: Transform.scale(
+                            scale: 0.9 + 0.35 * math.sin(t * math.pi),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 18, vertical: 10),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFF9333EA),
+                                    Color(0xFF4F46E5)
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(18),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0xAA9333EA),
+                                    blurRadius: 18,
+                                  ),
                                 ],
+                              ),
+                              child: Text(
+                                'TOTAL MULT x${widget.activeMultiplierSum}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (widget.bannerText != null)
+                        Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.88),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                  color: const Color(0xFFFBBF24), width: 2),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x88FBBF24),
+                                  blurRadius: 20,
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              widget.bannerText!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Color(0xFFFDE68A),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                                letterSpacing: 0.6,
                               ),
                             ),
                           ),
@@ -189,6 +277,13 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
     );
   }
 
+  Color _popupColor(ColorHint hint) => switch (hint) {
+        ColorHint.gold => const Color(0xFFFBBF24),
+        ColorHint.cyan => const Color(0xFF67E8F9),
+        ColorHint.lime => const Color(0xFFA3E635),
+        ColorHint.pink => const Color(0xFFF472B6),
+      };
+
   Widget _buildCell({
     required int index,
     required double cellW,
@@ -200,7 +295,7 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
     final col = index % widget.grid.cols;
     final row = index ~/ widget.grid.cols;
     final cue = widget.cue;
-    final stagger = (col / widget.grid.cols) * 0.32;
+    final stagger = (col / widget.grid.cols) * 0.28;
     final localT = ((t - stagger) / (1 - stagger)).clamp(0.0, 1.0);
 
     final cell = widget.grid.cells[index];
@@ -211,9 +306,10 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
     var glow = false;
 
     if (cue == GiftfallAnimCue.dropOut) {
-      dy = Curves.easeIn.transform(localT) * (widget.grid.rows + 1.25);
+      dy = Curves.easeIn.transform(localT) * (widget.grid.rows * 0.9);
+      opacity = (1.0 - localT * 0.85).clamp(0.0, 1.0);
     } else if (cue == GiftfallAnimCue.dropIn) {
-      dy = -1.5 * (1 - Curves.bounceOut.transform(localT));
+      dy = -1.4 * (1 - Curves.bounceOut.transform(localT));
     } else if (cue == GiftfallAnimCue.collapse && collapseDy != null) {
       final start = collapseDy[index];
       final curve = start < -0.01
@@ -225,10 +321,10 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
     final winning = widget.highlighted.contains(index);
     if (cue == GiftfallAnimCue.highlight) {
       if (winning) {
-        scale = 1.0 + 0.18 * math.sin(localT * math.pi);
+        scale = 1.0 + 0.16 * math.sin(localT * math.pi);
         glow = true;
       } else {
-        opacity = 0.35;
+        opacity = 0.32;
       }
     }
 
@@ -241,7 +337,7 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
         cue != GiftfallAnimCue.dropOut &&
         cue != GiftfallAnimCue.dropIn &&
         cue != GiftfallAnimCue.collapse) {
-      opacity = 0.35;
+      opacity = 0.32;
     }
 
     final def = widget.config.symbolById(cell.symbolId);
@@ -250,7 +346,7 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
         (cue == GiftfallAnimCue.dropIn ||
             cue == GiftfallAnimCue.scatterPulse ||
             cue == GiftfallAnimCue.collapse)) {
-      dy += math.sin(localT * math.pi * 6) * 0.045;
+      dy += math.sin(localT * math.pi * 6) * 0.04;
       glow = true;
     }
 
@@ -258,9 +354,9 @@ class _GiftfallGridWidgetState extends State<GiftfallGridWidget>
       final fly = Curves.easeInOut.transform(t);
       final cx = (widget.grid.cols - 1) / 2;
       final cy = (widget.grid.rows - 1) / 2;
-      dx = (cx - col) * fly * 0.82;
-      dy += (cy - row) * fly * 0.82;
-      scale = 1.0 + 0.4 * math.sin(fly * math.pi);
+      dx = (cx - col) * fly * 0.8;
+      dy += (cy - row) * fly * 0.8;
+      scale = 1.0 + 0.38 * math.sin(fly * math.pi);
       glow = true;
     }
 
@@ -324,8 +420,8 @@ class _SymbolTile extends StatelessWidget {
             boxShadow: glow
                 ? [
                     BoxShadow(
-                      color: glowColor.withValues(alpha: 0.45),
-                      blurRadius: 10,
+                      color: glowColor.withValues(alpha: 0.48),
+                      blurRadius: 12,
                     ),
                   ]
                 : null,
@@ -341,19 +437,22 @@ class _SymbolTile extends StatelessWidget {
         ),
         if (cell.multiplierValue != null)
           Positioned(
-            right: 3,
-            bottom: 3,
+            right: 2,
+            bottom: 2,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
               decoration: BoxDecoration(
                 color: const Color(0xFF7C3AED),
                 borderRadius: BorderRadius.circular(6),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x997C3AED), blurRadius: 6),
+                ],
               ),
               child: Text(
                 '${cell.multiplierValue}x',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 9,
+                  fontSize: 9.5,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -375,7 +474,7 @@ class _SymbolTile extends StatelessWidget {
         if (popping)
           ...List.generate(6, (i) {
             final angle = (i / 6) * math.pi * 2;
-            final dist = 10 + 16 * popT;
+            final dist = 10 + 18 * popT;
             return Positioned(
               left: 18 + math.cos(angle) * dist,
               top: 18 + math.sin(angle) * dist,

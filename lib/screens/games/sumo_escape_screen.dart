@@ -127,7 +127,7 @@ class _SumoEscapeScreenState extends ConsumerState<SumoEscapeScreen>
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Pot  ${vm.potStars} ★   ${vm.potGram.toStringAsFixed(2)} GRAM    fighters ${vm.entries.length}',
+                      'Pot  ${vm.potStars} ⭐   ${vm.potGram.toStringAsFixed(2)} GRAM    fighters ${vm.entries.length}',
                       style: const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                     if (vm.entries.isNotEmpty) _FighterRoster(entries: vm.entries),
@@ -260,7 +260,7 @@ class _Header extends StatelessWidget {
             ),
           ),
           Text(
-            '★ $stars  💎 ${gram.toStringAsFixed(2)}',
+            '⭐ $stars  💎 ${gram.toStringAsFixed(2)}',
             style: const TextStyle(color: Color(0xFFFBBF24), fontSize: 11),
           ),
           IconButton(
@@ -400,7 +400,7 @@ class _BetBar extends StatelessWidget {
         children: [
           if (vm.mode != SumoMode.gram)
             _Stepper(
-              label: '${vm.starsBet} ★',
+              label: '${vm.starsBet} ⭐',
               onMinus: waiting && !vm.localJoined ? () => vm.bumpStars(-5) : null,
               onPlus: waiting && !vm.localJoined ? () => vm.bumpStars(5) : null,
             ),

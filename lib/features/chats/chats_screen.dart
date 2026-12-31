@@ -345,7 +345,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
     );
   }
 
-  // Collapsed Header Center (3 overlapping mini avatars + "Chats ★")
+  // Collapsed Header Center (3 overlapping mini avatars + "Chats ⭐")
   Widget _buildCollapsedStoriesTitle() {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -395,7 +395,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
         ),
         const SizedBox(width: 3),
         const Text(
-          '★',
+          '⭐',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
@@ -406,7 +406,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
     );
   }
 
-  // Expanded Header Center ("Chats ★")
+  // Expanded Header Center ("Chats ⭐")
   Widget _buildExpandedTitle() {
     return const Row(
       mainAxisSize: MainAxisSize.min,
@@ -422,7 +422,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
         ),
         SizedBox(width: 3),
         Text(
-          '★',
+          '⭐',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,

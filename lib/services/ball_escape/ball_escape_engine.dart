@@ -1,54 +1,69 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:terna/models/ball_escape/ball_escape_models.dart';
 import 'package:terna/services/territory_game/deterministic_random.dart';
 
+import 'ball_escape_config.dart';
+
 /// Pure 120 Hz deterministic client-side physics simulation engine for Ball Escape
 class BallEscapeEngine {
+  // Backwards-compatible static constants pointing to the default config
   static const double virtualWidth = 400.0;
   static const double virtualHeight = 480.0;
   static const double centerX = 200.0;
   static const double centerY = 220.0;
-  static const double baseRingRadius = 145.0; // Base R
-  static const double arcThickness = 12.0; // T
-  static const double ballRadius = 10.0; // r_b
-  static const double gravity = 360.0; // Tuned for punchy elastic bouncing
+  static const double baseRingRadius = 145.0;
+  static const double arcThickness = 12.0;
+  static const double ballRadius = 10.0;
+  static const double gravity = 360.0;
   static const double floorY = 468.0;
-  static const double dt = 1.0 / 120.0; // 120 Hz fixed sub-step
-  static const int maxTicks = 3600; // 30s safety cap
+  static const double dt = 1.0 / 120.0;
+  static const int maxTicks = 3600;
 
-  /// Runs the full deterministic simulation given a server seed and difficulty tier
+  /// Runs the full deterministic simulation given a server seed, difficulty,
+  /// and an optional admin-configured [BallEscapeConfig].
   static BallEscapeSimulationResult simulate(
     String serverSeed,
-    BallEscapeDifficulty difficulty,
-  ) {
-    final prng = DeterministicRandom(serverSeed.isNotEmpty ? serverSeed : 'ball_seed_fallback');
+    BallEscapeDifficulty difficulty, {
+    BallEscapeConfig? config,
+  }) {
+    final cfg = config ?? BallEscapeConfig.defaults();
+    final prng = DeterministicRandom(
+      serverSeed.isNotEmpty ? serverSeed : 'ball_seed_fallback',
+    );
 
     // 1. Initial conditions from seed
     final startGapAngle = prng.nextDoubleRange(0.0, 2 * math.pi);
-    double initialVx = prng.nextDoubleRange(-85.0, 85.0);
-    if (initialVx.abs() < 22.0) {
-      initialVx = (initialVx >= 0 ? 28.0 : -28.0);
+    double initialVx = prng.nextDoubleRange(cfg.minInitialVx, cfg.maxInitialVx);
+    if (initialVx.abs() < cfg.minInitialVxAbs) {
+      initialVx = initialVx >= 0 ? (cfg.minInitialVxAbs + 6.0) : -(cfg.minInitialVxAbs + 6.0);
     }
-    // Initial launch upward/horizontal
-    final initialVy = prng.nextDoubleRange(-70.0, -15.0);
+    final initialVy = prng.nextDoubleRange(cfg.minInitialVy, cfg.maxInitialVy);
 
-    double x = centerX;
-    double y = centerY;
+    double x = cfg.centerX;
+    double y = cfg.centerY;
     double vx = initialVx;
     double vy = initialVy;
 
-    final baseGapAngleRad = difficulty.gapAngleRad;
-    final angularSpeed = difficulty.ringAngularSpeed;
-    final bounceStep = difficulty.bounceStep;
+    final baseGapAngleRad = cfg.overrideGapAngleRad ?? difficulty.gapAngleRad;
+    final angularSpeed = cfg.overrideRingAngularSpeed ?? difficulty.ringAngularSpeed;
+    final bounceStep = cfg.overrideBounceStep ?? difficulty.bounceStep;
+    final effectiveSplitX = cfg.overrideSplitX ?? difficulty.splitX;
 
-    // Deterministic morph schedule: randomized multi-step ring size and hole changes
-    final int step1Bounces = prng.nextInt(2) + 3; // e.g. 3 or 4
-    final int step2Bounces = step1Bounces + prng.nextInt(3) + 3; // e.g. 7 to 9
-    final int step3Bounces = step2Bounces + prng.nextInt(3) + 4; // e.g. 12 to 15
-    final int morphMode = prng.nextInt(3); // 0, 1, or 2 (reverse/different ordering per round)
+    // Deterministic morph schedule
+    final int step1Bounces = prng.nextInt(2) + 3;
+    final int step2Bounces = step1Bounces + prng.nextInt(3) + 3;
+    final int step3Bounces = step2Bounces + prng.nextInt(3) + 4;
+    final int morphMode = prng.nextInt(3);
 
-    double currentRingR = baseRingRadius;
+    final stages = switch (morphMode) {
+      0 => cfg.morphMode0,
+      1 => cfg.morphMode1,
+      _ => cfg.morphMode2,
+    };
+
+    double currentRingR = cfg.baseRingRadius;
     double currentGapRad = baseGapAngleRad;
 
     int bounces = 0;
@@ -57,7 +72,6 @@ class BallEscapeEngine {
 
     final List<BallPhysicsFrame> frames = [];
 
-    // Record initial frame at tick 0
     frames.add(BallPhysicsFrame(
       tick: 0,
       time: 0.0,
@@ -74,105 +88,73 @@ class BallEscapeEngine {
     ));
 
     int tick = 0;
-    while (tick < maxTicks) {
+    while (tick < cfg.maxTicks) {
       tick++;
-      final time = tick * dt;
+      final time = tick * cfg.dt;
       final currentGapAngle = (startGapAngle + angularSpeed * time) % (2 * math.pi);
 
-      // Multi-step dynamic hole size and ring size changes as bounces increase
-      double targetR = baseRingRadius;
+      // Multi-step dynamic hole size and ring size changes
+      double targetR = cfg.baseRingRadius;
       double targetGap = baseGapAngleRad;
 
-      if (morphMode == 0) {
-        // Mode 0: Grow larger & wider -> Peak -> Shrink smaller & closer -> Expand
-        if (bounces >= step3Bounces) {
-          targetR = baseRingRadius * 0.95;
-          targetGap = baseGapAngleRad * 0.88;
-        } else if (bounces >= step2Bounces) {
-          targetR = baseRingRadius * 1.09;
-          targetGap = baseGapAngleRad * 1.30;
-        } else if (bounces >= step1Bounces) {
-          targetR = baseRingRadius * 1.05;
-          targetGap = baseGapAngleRad * 1.15;
-        }
-      } else if (morphMode == 1) {
-        // Mode 1: Shrink smaller first -> Grow wider & larger -> Shrink
-        if (bounces >= step3Bounces) {
-          targetR = baseRingRadius * 0.95;
-          targetGap = baseGapAngleRad * 0.88;
-        } else if (bounces >= step2Bounces) {
-          targetR = baseRingRadius * 1.08;
-          targetGap = baseGapAngleRad * 1.25;
-        } else if (bounces >= step1Bounces) {
-          targetR = baseRingRadius * 0.94;
-          targetGap = baseGapAngleRad * 0.86;
-        }
-      } else {
-        // Mode 2: Wider opening -> Closer hole -> Expansion -> Moderate
-        if (bounces >= step3Bounces) {
-          targetR = baseRingRadius * 1.06;
-          targetGap = baseGapAngleRad * 1.18;
-        } else if (bounces >= step2Bounces) {
-          targetR = baseRingRadius * 0.95;
-          targetGap = baseGapAngleRad * 0.88;
-        } else if (bounces >= step1Bounces) {
-          targetR = baseRingRadius * 1.07;
-          targetGap = baseGapAngleRad * 1.22;
-        }
+      if (bounces >= step3Bounces && stages.length > 2) {
+        targetR = cfg.baseRingRadius * stages[2].radiusFactor;
+        targetGap = baseGapAngleRad * stages[2].gapFactor;
+      } else if (bounces >= step2Bounces && stages.length > 1) {
+        targetR = cfg.baseRingRadius * stages[1].radiusFactor;
+        targetGap = baseGapAngleRad * stages[1].gapFactor;
+      } else if (bounces >= step1Bounces && stages.isNotEmpty) {
+        targetR = cfg.baseRingRadius * stages[0].radiusFactor;
+        targetGap = baseGapAngleRad * stages[0].gapFactor;
       }
 
-      // Slower, smooth and organic lerp towards target ring geometry (120 Hz)
-      // 0.007 per tick creates a majestic, gentle morph over 2.0-3.0 seconds
-      currentRingR += (targetR - currentRingR) * 0.007;
-      currentGapRad += (targetGap - currentGapRad) * 0.007;
+      currentRingR += (targetR - currentRingR) * cfg.morphLerpRate;
+      currentGapRad += (targetGap - currentGapRad) * cfg.morphLerpRate;
 
       final halfGap = currentGapRad / 2.0;
-      final rIn = currentRingR - arcThickness / 2.0;
-      final innerContactRadius = rIn - ballRadius;
-      final endCapContactRadius = (arcThickness / 2.0) + ballRadius;
-      final angularMargin = math.asin((ballRadius / currentRingR).clamp(-1.0, 1.0));
+      final rIn = currentRingR - cfg.arcThickness / 2.0;
+      final innerContactRadius = rIn - cfg.ballRadius;
+      final endCapContactRadius = (cfg.arcThickness / 2.0) + cfg.ballRadius;
+      final angularMargin = math.asin((cfg.ballRadius / currentRingR).clamp(-1.0, 1.0));
 
       // Gravity integration
-      vy += gravity * dt;
-      x += vx * dt;
-      y += vy * dt;
+      vy += cfg.gravity * cfg.dt;
+      x += vx * cfg.dt;
+      y += vy * cfg.dt;
 
       bool bouncedThisTick = false;
       bool escapedThisTick = false;
       double? impactAngle;
 
-      // Wall boundaries (left, right, ceiling)
-      if (x - ballRadius <= 0) {
-        x = ballRadius;
-        vx = -vx * 0.88;
-      } else if (x + ballRadius >= virtualWidth) {
-        x = virtualWidth - ballRadius;
-        vx = -vx * 0.88;
+      // Wall boundaries
+      if (x - cfg.ballRadius <= 0) {
+        x = cfg.ballRadius;
+        vx = -vx * cfg.wallRestitutionX;
+      } else if (x + cfg.ballRadius >= cfg.virtualWidth) {
+        x = cfg.virtualWidth - cfg.ballRadius;
+        vx = -vx * cfg.wallRestitutionX;
       }
-      if (y - ballRadius <= 0) {
-        y = ballRadius;
-        vy = -vy * 0.85;
+      if (y - cfg.ballRadius <= 0) {
+        y = cfg.ballRadius;
+        vy = -vy * cfg.wallRestitutionY;
       }
 
-      // Ring collision when ball is inside
       if (!isEscaped) {
-        final dx = x - centerX;
-        final dy = y - centerY;
+        final dx = x - cfg.centerX;
+        final dy = y - cfg.centerY;
         final dist = math.sqrt(dx * dx + dy * dy);
         final ballAngle = math.atan2(dy, dx);
 
-        // Gap endpoints (rounded end-caps)
         final cap1Angle = currentGapAngle - halfGap;
         final cap2Angle = currentGapAngle + halfGap;
-        final cap1X = centerX + currentRingR * math.cos(cap1Angle);
-        final cap1Y = centerY + currentRingR * math.sin(cap1Angle);
-        final cap2X = centerX + currentRingR * math.cos(cap2Angle);
-        final cap2Y = centerY + currentRingR * math.sin(cap2Angle);
+        final cap1X = cfg.centerX + currentRingR * math.cos(cap1Angle);
+        final cap1Y = cfg.centerY + currentRingR * math.sin(cap1Angle);
+        final cap2X = cfg.centerX + currentRingR * math.cos(cap2Angle);
+        final cap2Y = cfg.centerY + currentRingR * math.sin(cap2Angle);
 
         final dCap1 = math.sqrt((x - cap1X) * (x - cap1X) + (y - cap1Y) * (y - cap1Y));
         final dCap2 = math.sqrt((x - cap2X) * (x - cap2X) + (y - cap2Y) * (y - cap2Y));
 
-        // 1. Check rounded end-cap collision
         if (dCap1 < endCapContactRadius || dCap2 < endCapContactRadius) {
           final closerCapX = dCap1 < dCap2 ? cap1X : cap2X;
           final closerCapY = dCap1 < dCap2 ? cap1Y : cap2Y;
@@ -184,11 +166,8 @@ class BallEscapeEngine {
             final vRel = vx * nx + vy * ny;
 
             if (vRel < 0) {
-              // Elastic reflection off end-cap
-              vx -= (1.0 + 1.02) * vRel * nx;
-              vy -= (1.0 + 1.02) * vRel * ny;
-
-              // Snap position outside cap boundary
+              vx -= (1.0 + cfg.endCapRestitution) * vRel * nx;
+              vy -= (1.0 + cfg.endCapRestitution) * vRel * ny;
               x = closerCapX + nx * (endCapContactRadius + 0.1);
               y = closerCapY + ny * (endCapContactRadius + 0.1);
 
@@ -199,7 +178,6 @@ class BallEscapeEngine {
             }
           }
         } else {
-          // 2. Check angular delta relative to the rotating gap
           var deltaAngle = (ballAngle - currentGapAngle) % (2 * math.pi);
           if (deltaAngle > math.pi) deltaAngle -= 2 * math.pi;
           if (deltaAngle < -math.pi) deltaAngle += 2 * math.pi;
@@ -207,48 +185,45 @@ class BallEscapeEngine {
           final isInGap = deltaAngle.abs() < (halfGap - angularMargin);
 
           if (isInGap) {
-            // Ball is passing through opening gap
-            if (dist > currentRingR + ballRadius) {
+            if (dist > currentRingR + cfg.ballRadius) {
               isEscaped = true;
               escapedThisTick = true;
             }
           } else {
-            // Ball hits solid inner ring wall
             if (dist >= innerContactRadius) {
               final ux = dx / (dist > 0.001 ? dist : 1.0);
               final uy = dy / (dist > 0.001 ? dist : 1.0);
               final vRadial = vx * ux + vy * uy;
 
               if (vRadial > 0) {
-                // High bounce energy: energetic restitution on bottom hits (uy > 0.1)
                 final effectiveRestitution = uy > 0.1
-                    ? (1.03 + 0.07 * uy).clamp(1.0, 1.10)
-                    : 0.98;
+                    ? (cfg.innerRestitutionBase + cfg.innerRestitutionSlope * uy)
+                        .clamp(1.0, cfg.innerRestitutionMax)
+                    : cfg.innerRestitutionTop;
 
                 vx -= (1.0 + effectiveRestitution) * vRadial * ux;
                 vy -= (1.0 + effectiveRestitution) * vRadial * uy;
 
-                // Strong upward impulse when bouncing on the lower half of the ring
-                // Allows the ball to easily reach the top and leap out of the top gap!
                 if (uy > 0.15) {
-                  final upwardKick = 60.0 + (45.0 * uy);
+                  final upwardKick = cfg.upwardKickBase + (cfg.upwardKickSlope * uy);
                   vy -= upwardKick;
 
                   if (bounces >= 1) {
-                    vy -= math.min(55.0, bounces * 12.0);
+                    vy -= math.min(
+                      cfg.upwardKickBounceBonusMax,
+                      bounces * cfg.upwardKickBounceBonusPerBounce,
+                    );
                   }
                 }
 
-                // Subtle tangential spin kick from the rotating arc
                 final tx = -uy;
                 final ty = ux;
                 final ringTanSpeed = angularSpeed * currentRingR;
-                vx += 0.09 * ringTanSpeed * tx;
-                vy += 0.09 * ringTanSpeed * ty;
+                vx += cfg.tangentialSpinFactor * ringTanSpeed * tx;
+                vy += cfg.tangentialSpinFactor * ringTanSpeed * ty;
 
-                // Snap ball strictly inside inner boundary
-                x = centerX + ux * (innerContactRadius - 0.05);
-                y = centerY + uy * (innerContactRadius - 0.05);
+                x = cfg.centerX + ux * (innerContactRadius - 0.05);
+                y = cfg.centerY + uy * (innerContactRadius - 0.05);
 
                 bounces++;
                 multiplier = quantize(1.0 + bounces * bounceStep);
@@ -259,11 +234,10 @@ class BallEscapeEngine {
           }
         }
       } else {
-        // Ball has escaped the ring: check if it falls back down onto the outer ring dome
-        final dx = x - centerX;
-        final dy = y - centerY;
+        final dx = x - cfg.centerX;
+        final dy = y - cfg.centerY;
         final dist = math.sqrt(dx * dx + dy * dy);
-        final outerContactRadius = currentRingR + (arcThickness / 2.0) + ballRadius;
+        final outerContactRadius = currentRingR + (cfg.arcThickness / 2.0) + cfg.ballRadius;
 
         if (dist <= outerContactRadius && dist > currentRingR - 25.0) {
           final ux = dx / (dist > 0.001 ? dist : 1.0);
@@ -271,16 +245,14 @@ class BallEscapeEngine {
           final vOuter = vx * ux + vy * uy;
 
           if (vOuter < 0) {
-            // Moving inwards onto outer ring surface -> reflect elastically off exterior
-            vx -= (1.0 + 0.88) * vOuter * ux;
-            vy -= (1.0 + 0.88) * vOuter * uy;
-            x = centerX + ux * (outerContactRadius + 0.1);
-            y = centerY + uy * (outerContactRadius + 0.1);
+            vx -= (1.0 + cfg.outerRingRestitution) * vOuter * ux;
+            vy -= (1.0 + cfg.outerRingRestitution) * vOuter * uy;
+            x = cfg.centerX + ux * (outerContactRadius + 0.1);
+            y = cfg.centerY + uy * (outerContactRadius + 0.1);
           }
         }
       }
 
-      // Record frame
       frames.add(BallPhysicsFrame(
         tick: tick,
         time: quantize(time),
@@ -299,16 +271,14 @@ class BallEscapeEngine {
         gapAngle: quantize(currentGapRad),
       ));
 
-      // Stop simulation when ball crosses the bottom floor
-      if (y >= floorY) {
+      if (y >= cfg.floorY) {
         break;
       }
     }
 
-    // Outcome: Green 💰 (Win) if ball lands in left zone (< splitX); Red 💀 (Loss) if in right zone
     final finalX = quantize(x);
     final finalY = quantize(y);
-    final isWin = finalX < difficulty.splitX;
+    final isWin = finalX < effectiveSplitX;
 
     return BallEscapeSimulationResult(
       frames: frames,
@@ -319,7 +289,99 @@ class BallEscapeEngine {
       finalY: finalY,
       serverSeed: serverSeed,
       difficulty: difficulty,
-      durationSeconds: quantize(tick * dt),
+      durationSeconds: quantize(tick * cfg.dt),
     );
+  }
+
+  /// Runs the simulation AND builds an exportable provably-fair round proof JSON.
+  static Map<String, dynamic> simulateWithProofJson({
+    required String roundId,
+    required String serverSeed,
+    required BallEscapeDifficulty difficulty,
+    required BallEscapeConfig config,
+    bool includeFrames = false,
+  }) {
+    final result = simulate(serverSeed, difficulty, config: config);
+    return {
+      'game': 'ball_escape',
+      'roundId': roundId,
+      'timestampUtc': DateTime.now().toUtc().toIso8601String(),
+      'serverSeed': serverSeed,
+      'difficulty': difficulty.name,
+      'configVersion': config.configVersion,
+      'configSnapshot': config.toJson(),
+      'outcome': {
+        'isWin': result.isWin,
+        'totalBounces': result.totalBounces,
+        'finalMultiplier': result.finalMultiplier,
+        'finalX': result.finalX,
+        'finalY': result.finalY,
+        'durationSeconds': result.durationSeconds,
+        'frameCount': result.frames.length,
+      },
+      if (includeFrames)
+        'frames': result.frames
+            .map((f) => {
+                  'tick': f.tick,
+                  't': f.time,
+                  'x': f.x,
+                  'y': f.y,
+                  'bounces': f.bounces,
+                  'mult': f.multiplier,
+                  'escaped': f.isEscaped,
+                })
+            .toList(),
+    };
+  }
+
+  /// Convenience helper returning a formatted JSON string for audit/download.
+  static String exportProofJsonString({
+    required String roundId,
+    required String serverSeed,
+    required BallEscapeDifficulty difficulty,
+    required BallEscapeConfig config,
+    bool includeFrames = false,
+  }) {
+    final data = simulateWithProofJson(
+      roundId: roundId,
+      serverSeed: serverSeed,
+      difficulty: difficulty,
+      config: config,
+      includeFrames: includeFrames,
+    );
+    return const JsonEncoder.withIndent('  ').convert(data);
+  }
+
+  /// Monte Carlo RTP checker for the Admin Panel.
+  /// Runs [sampleCount] rounds and reports actual Win %, Avg Multiplier, and RTP %.
+  static Map<String, double> estimateRtp({
+    required BallEscapeDifficulty difficulty,
+    required BallEscapeConfig config,
+    int sampleCount = 500,
+    String seedPrefix = 'rtp_probe',
+  }) {
+    int wins = 0;
+    double totalPayout = 0.0;
+    int totalBounces = 0;
+
+    for (int i = 0; i < sampleCount; i++) {
+      final res = simulate('${seedPrefix}_$i', difficulty, config: config);
+      totalBounces += res.totalBounces;
+      if (res.isWin) {
+        wins++;
+        totalPayout += res.finalMultiplier;
+      }
+    }
+
+    final winRatePct = (wins / sampleCount) * 100.0;
+    final actualRtpPct = (totalPayout / sampleCount) * 100.0;
+    final avgBounces = totalBounces / sampleCount;
+
+    return {
+      'sampleCount': sampleCount.toDouble(),
+      'winRatePercent': quantize(winRatePct),
+      'actualRtpPercent': quantize(actualRtpPct),
+      'avgBounces': quantize(avgBounces),
+    };
   }
 }

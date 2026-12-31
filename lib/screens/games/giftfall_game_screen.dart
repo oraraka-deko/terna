@@ -8,6 +8,7 @@ import 'package:terna/models/assets_type.dart';
 import 'package:terna/models/giftfall/giftfall_models.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
 import 'package:terna/providers/inventory/user_inventory.dart';
+import 'package:terna/services/giftfall/giftfall_audio_service.dart';
 import 'package:terna/widgets/giftfall/giftfall_grid_widget.dart';
 
 class GiftfallGameScreen extends ConsumerStatefulWidget {
@@ -78,10 +79,14 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
         if (vm.isLoading) {
           return const Scaffold(
             backgroundColor: Colors.black,
-            body: Center(child: CircularProgressIndicator(color: Color(0xFF22C55E))),
+            body: Center(
+              child: CircularProgressIndicator(color: Color(0xFF22C55E)),
+            ),
           );
         }
-        if (vm.loadError != null || vm.config == null || vm.displayGrid == null) {
+        if (vm.loadError != null ||
+            vm.config == null ||
+            vm.displayGrid == null) {
           return Scaffold(
             backgroundColor: Colors.black,
             body: Center(
@@ -101,39 +106,43 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Column(
                   children: [
-                    _TopBar(vm: vm, onHistory: () => _openHistory(vm), onInfo: () => _openInfo(vm)),
+                    _TopBar(
+                      vm: vm,
+                      onHistory: () => _openHistory(vm),
+                      onInfo: () => _openInfo(vm),
+                    ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
                       child: Row(
                         children: [
-                          _BalanceChip(
-                            label: vm.currency == Currency.stars
-                                ? '★ ${liveInventory.starsBalance}'
-                                : '💎 ${liveInventory.gramBalance.toStringAsFixed(2)}',
-                            onTap: vm.isBusy
-                                ? null
-                                : () => vm.setCurrency(
-                                      vm.currency == Currency.stars
-                                          ? Currency.gram
-                                          : Currency.stars,
-                                    ),
+                          _CurrencyBalanceSwitch(
+                            currency: vm.currency,
+                            stars: liveInventory.starsBalance,
+                            gram: liveInventory.gramBalance,
+                            enabled: !vm.isBusy,
+                            onSelect: vm.setCurrency,
                           ),
-                          const Spacer(),
-                          _WinChip(
-                            value: vm.currency == Currency.stars
-                                ? '${vm.displayedWin.round()}'
-                                : vm.displayedWin.toStringAsFixed(2),
-                            stars: vm.currency == Currency.stars,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _WinChip(
+                              label: vm.inFreeSpins ? 'BONUS WIN' : 'WIN',
+                              value: vm.currency == Currency.stars
+                                  ? '${vm.displayedWin.round()}'
+                                  : vm.displayedWin.toStringAsFixed(2),
+                              stars: vm.currency == Currency.stars,
+                              highlighted: vm.displayedWin > 0,
+                            ),
                           ),
                         ],
                       ),
                     ),
+                    _RoundStatusStrip(vm: vm),
                     Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                        child: Column(
-                          children: [
-                            GiftfallGridWidget(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Center(
+                          child: ClipRect(
+                            child: GiftfallGridWidget(
                               config: vm.config!,
                               grid: vm.displayGrid!,
                               previousGrid: vm.previousGrid,
@@ -147,26 +156,17 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                               scatterPulse: vm.scatterPulse,
                               scatterCount: vm.scatterCount,
                               multiplierFly: vm.multiplierFly,
+                              activeMultiplierSum: vm.activeMultiplierSum,
+                              inFreeSpins: vm.inFreeSpins,
+                              bannerText: vm.bannerText,
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              vm.inFreeSpins
-                                  ? 'FREE SPINS  •  ${vm.freeSpinsRemaining} left'
-                                  : vm.statusText,
-                              style: TextStyle(
-                                color: vm.inFreeSpins
-                                    ? const Color(0xFF86EFAC)
-                                    : const Color(0xFF94A3B8),
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            _Controls(vm: vm),
-                          ],
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    _Controls(vm: vm),
+                    const SizedBox(height: 10),
                   ],
                 ),
               ),
@@ -209,7 +209,8 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                           );
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Session proof JSON copied')),
+                              const SnackBar(
+                                  content: Text('Session proof JSON copied')),
                             );
                           }
                         },
@@ -234,10 +235,12 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                             style: const TextStyle(color: Colors.white54),
                           ),
                           trailing: IconButton(
-                            icon: const Icon(Icons.copy, color: Colors.white54, size: 18),
+                            icon: const Icon(Icons.copy,
+                                color: Colors.white54, size: 18),
                             onPressed: () async {
                               await Clipboard.setData(
-                                ClipboardData(text: vm.exportProofJson(single: round)),
+                                ClipboardData(
+                                    text: vm.exportProofJson(single: round)),
                               );
                             },
                           ),
@@ -289,7 +292,8 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text('Server seed hash: ${vm.serverSeedHash}',
-                        style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                        style: const TextStyle(
+                            color: Colors.white54, fontSize: 11)),
                     const SizedBox(height: 8),
                     TextField(
                       controller: seedController,
@@ -320,7 +324,8 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                     const SizedBox(height: 8),
                     Text(
                       'Spins ${vm.session.totalSpins}   wagered ${vm.session.totalWagered.toStringAsFixed(2)}   won ${vm.session.totalWon.toStringAsFixed(2)}   RTP ${(vm.session.actualRtp * 100).toStringAsFixed(1)}%',
-                      style: const TextStyle(color: Color(0xFF86EFAC), fontSize: 12),
+                      style: const TextStyle(
+                          color: Color(0xFF86EFAC), fontSize: 12),
                     ),
                     const SizedBox(height: 8),
                     TextButton(
@@ -335,7 +340,8 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                     if (vm.revealedServerSeed != null)
                       Text(
                         'Previous server seed: ${vm.revealedServerSeed}',
-                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                        style: const TextStyle(
+                            color: Colors.white54, fontSize: 11),
                       ),
                     const SizedBox(height: 8),
                     ...vm.config!.symbols.map((s) {
@@ -351,7 +357,8 @@ class _GiftfallGameScreenState extends ConsumerState<GiftfallGameScreen> {
                             Expanded(
                               child: Text(
                                 '${s.name}  ${s.kind.name}  $pay',
-                                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                style: const TextStyle(
+                                    color: Colors.white70, fontSize: 12),
                               ),
                             ),
                           ],
@@ -383,12 +390,13 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                color: Colors.white, size: 18),
           ),
           const Spacer(),
           const Text(
@@ -397,28 +405,47 @@ class _TopBar extends StatelessWidget {
               color: Color(0xFF4ADE80),
               fontWeight: FontWeight.w900,
               letterSpacing: 1.4,
-              fontSize: 18,
+              fontSize: 17,
             ),
           ),
           const Spacer(),
+          IconButton(
+            tooltip: 'Sound',
+            onPressed: vm.toggleSound,
+            icon: Icon(
+              GiftfallAudioService.soundEnabled
+                  ? Icons.volume_up_rounded
+                  : Icons.volume_off_rounded,
+              color: GiftfallAudioService.soundEnabled
+                  ? const Color(0xFF86EFAC)
+                  : Colors.white38,
+              size: 20,
+            ),
+          ),
           TextButton(
             onPressed: vm.cycleSpeed,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(0, 32),
+            ),
             child: Text(
               vm.speed.label,
               style: const TextStyle(
                 color: Color(0xFF86EFAC),
                 fontWeight: FontWeight.w800,
-                fontSize: 12,
+                fontSize: 11,
               ),
             ),
           ),
           IconButton(
             onPressed: onHistory,
-            icon: const Icon(Icons.history_rounded, color: Colors.white70),
+            icon: const Icon(Icons.history_rounded,
+                color: Colors.white70, size: 20),
           ),
           IconButton(
             onPressed: onInfo,
-            icon: const Icon(Icons.info_outline_rounded, color: Colors.white70),
+            icon: const Icon(Icons.info_outline_rounded,
+                color: Colors.white70, size: 20),
           ),
         ],
       ),
@@ -426,26 +453,78 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _BalanceChip extends StatelessWidget {
-  final String label;
-  final VoidCallback? onTap;
-  const _BalanceChip({required this.label, this.onTap});
+class _CurrencyBalanceSwitch extends StatelessWidget {
+  final Currency currency;
+  final int stars;
+  final double gram;
+  final bool enabled;
+  final ValueChanged<Currency> onSelect;
+
+  const _CurrencyBalanceSwitch({
+    required this.currency,
+    required this.stars,
+    required this.gram,
+    required this.enabled,
+    required this.onSelect,
+  });
 
   @override
   Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141820),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF2A3140)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _pill(
+            selected: currency == Currency.stars,
+            text: '⭐ $stars',
+            accent: const Color(0xFFFBBF24),
+            onTap: enabled ? () => onSelect(Currency.stars) : null,
+          ),
+          const SizedBox(width: 4),
+          _pill(
+            selected: currency == Currency.gram,
+            text: '💎 ${gram.toStringAsFixed(2)}',
+            accent: const Color(0xFF38BDF8),
+            onTap: enabled ? () => onSelect(Currency.gram) : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill({
+    required bool selected,
+    required String text,
+    required Color accent,
+    required VoidCallback? onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1F29),
-          borderRadius: BorderRadius.circular(18),
+          color: selected
+              ? accent.withValues(alpha: 0.18)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: selected ? accent : Colors.transparent,
+            width: 1.2,
+          ),
         ),
         child: Text(
-          label,
-          style: const TextStyle(
-            color: Color(0xFFFBBF24),
+          text,
+          style: TextStyle(
+            color: selected ? accent : Colors.white54,
             fontWeight: FontWeight.w800,
+            fontSize: 12,
           ),
         ),
       ),
@@ -454,29 +533,119 @@ class _BalanceChip extends StatelessWidget {
 }
 
 class _WinChip extends StatelessWidget {
+  final String label;
   final String value;
   final bool stars;
-  const _WinChip({required this.value, required this.stars});
+  final bool highlighted;
+
+  const _WinChip({
+    required this.label,
+    required this.value,
+    required this.stars,
+    this.highlighted = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1F29),
-        borderRadius: BorderRadius.circular(18),
+        color: highlighted ? const Color(0xFF1E2B1E) : const Color(0xFF141820),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color:
+              highlighted ? const Color(0xFF4ADE80) : const Color(0xFF2A3140),
+        ),
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          const Text('WIN', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.w700)),
-          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: highlighted ? const Color(0xFF86EFAC) : Colors.white54,
+                fontWeight: FontWeight.w800,
+                fontSize: 10,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           Text(
             value,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+              fontSize: 15,
+            ),
           ),
-          const SizedBox(width: 4),
-          Text(stars ? '★' : '💎', style: const TextStyle(fontSize: 12)),
+          const SizedBox(width: 3),
+          Text(stars ? '⭐' : '💎', style: const TextStyle(fontSize: 11)),
         ],
+      ),
+    );
+  }
+}
+
+class _RoundStatusStrip extends StatelessWidget {
+  final GiftfallViewModel vm;
+
+  const _RoundStatusStrip({required this.vm});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: vm.inFreeSpins
+              ? const Color(0xFF261C3B)
+              : const Color(0xFF12161E),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: vm.inFreeSpins
+                ? const Color(0xFFC084FC)
+                : const Color(0xFF222A38),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                vm.inFreeSpins
+                    ? 'FREE SPINS  ${vm.freeSpinCurrent}/${vm.freeSpinsTotal}  •  ${vm.freeSpinsRemaining} left'
+                    : vm.statusText,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: vm.inFreeSpins
+                      ? const Color(0xFFE9D5FF)
+                      : const Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
+            if (vm.activeMultiplierSum > 0)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF7C3AED),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'x${vm.activeMultiplierSum}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -499,25 +668,36 @@ class _Controls extends StatelessWidget {
                 child: GestureDetector(
                   onTap: vm.isBusy ? null : vm.toggleBonusBoost,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: const Color(0xFF1A1F29),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: vm.bonusBoost ? const Color(0xFF4ADE80) : const Color(0xFF2A3140),
+                        color: vm.bonusBoost
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF2A3140),
                       ),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           vm.bonusBoost ? Icons.toggle_on : Icons.toggle_off,
-                          color: vm.bonusBoost ? const Color(0xFF4ADE80) : Colors.white38,
+                          color: vm.bonusBoost
+                              ? const Color(0xFF4ADE80)
+                              : Colors.white38,
+                          size: 20,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 4),
                         const Expanded(
                           child: Text(
-                            'Bonus boost\nbet +25%',
-                            style: TextStyle(color: Colors.white, fontSize: 11, height: 1.2),
+                            'Boost +25%',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -525,15 +705,58 @@ class _Controls extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: vm.isBusy ? null : () => vm.setTurbo(!vm.isTurbo),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: vm.isTurbo
+                        ? const Color(0xFF172554)
+                        : const Color(0xFF1A1F29),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: vm.isTurbo
+                          ? const Color(0xFF38BDF8)
+                          : const Color(0xFF2A3140),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.bolt_rounded,
+                        size: 16,
+                        color: vm.isTurbo
+                            ? const Color(0xFF38BDF8)
+                            : Colors.white38,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        'Turbo',
+                        style: TextStyle(
+                          color: vm.isTurbo
+                              ? const Color(0xFF7DD3FC)
+                              : Colors.white70,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: GestureDetector(
                   onTap: vm.isBusy ? null : () => vm.spin(buyBonus: true),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 7),
                     decoration: BoxDecoration(
                       color: const Color(0xFF3F2E0A),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: const Color(0xFFFBBF24)),
                     ),
                     child: Column(
@@ -544,13 +767,18 @@ class _Controls extends StatelessWidget {
                           style: TextStyle(
                             color: Color(0xFFFBBF24),
                             fontWeight: FontWeight.w800,
+                            fontSize: 10,
                           ),
                         ),
                         Text(
                           vm.currency == Currency.stars
-                              ? '${vm.buyBonusCost.round()} ★'
+                              ? '${vm.buyBonusCost.round()} ⭐'
                               : vm.buyBonusCost.toStringAsFixed(2),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 11,
+                          ),
                         ),
                       ],
                     ),
@@ -559,12 +787,13 @@ class _Controls extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                   decoration: BoxDecoration(
                     color: const Color(0xFF1A1F29),
                     borderRadius: BorderRadius.circular(16),
@@ -578,10 +807,12 @@ class _Controls extends StatelessWidget {
                       Expanded(
                         child: Column(
                           children: [
-                            const Text('Bet', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                            const Text('Bet',
+                                style: TextStyle(
+                                    color: Colors.white54, fontSize: 10)),
                             Text(
                               vm.currency == Currency.stars
-                                  ? '${vm.baseBet.round()} ★'
+                                  ? '${vm.baseBet.round()} ⭐'
                                   : vm.baseBet.toStringAsFixed(2),
                               style: const TextStyle(
                                 color: Colors.white,
@@ -591,7 +822,8 @@ class _Controls extends StatelessWidget {
                             if (vm.bonusBoost)
                               Text(
                                 'cost ${vm.currency == Currency.stars ? boostCost.round() : boostCost.toStringAsFixed(2)}',
-                                style: const TextStyle(color: Color(0xFF86EFAC), fontSize: 10),
+                                style: const TextStyle(
+                                    color: Color(0xFF86EFAC), fontSize: 9.5),
                               ),
                           ],
                         ),
@@ -610,8 +842,8 @@ class _Controls extends StatelessWidget {
                     ? (vm.autoSpin ? vm.stopAuto : null)
                     : () => vm.startAuto(25),
                 child: Container(
-                  width: 64,
-                  height: 64,
+                  width: 60,
+                  height: 60,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: const Color(0xFF1A1F29),
@@ -619,23 +851,49 @@ class _Controls extends StatelessWidget {
                   ),
                   child: Text(
                     vm.autoSpin ? 'Stop' : 'Auto',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               GestureDetector(
-                onTap: vm.isBusy ? null : () => vm.spin(),
+                onTap: vm.onPrimarySpinTap,
                 child: Container(
-                  width: 74,
-                  height: 74,
-                  decoration: const BoxDecoration(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
-                      colors: [Color(0xFF4ADE80), Color(0xFF16A34A)],
+                      colors: vm.isBusy
+                          ? const [Color(0xFFFBBF24), Color(0xFFD97706)]
+                          : const [Color(0xFF4ADE80), Color(0xFF16A34A)],
                     ),
                   ),
-                  child: const Icon(Icons.sync_rounded, color: Colors.black, size: 34),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        vm.isBusy
+                            ? Icons.fast_forward_rounded
+                            : Icons.sync_rounded,
+                        color: Colors.black,
+                        size: 28,
+                      ),
+                      if (vm.isBusy)
+                        const Text(
+                          'SKIP',
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],

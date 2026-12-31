@@ -4,12 +4,15 @@ import 'package:terna/models/gifts/gift_item.dart';
 import 'package:terna/models/inventory/user_inventory.dart';
 
 import '../../../models/gift_shop/gift_shop_models.dart';
+import '../../../models/gift_shop/lucky_buy_models.dart';
 import '../../../services/gift_shop/gift_shop_repository.dart';
 import '../../../services/gift_shop/gift_shop_audio_service.dart';
+import '../../../services/gift_shop/lucky_buy_repository.dart';
 
 /// ViewModel managing state, filtering, and interactions for the Gift Shop.
 class GiftShopViewModel extends ChangeNotifier {
   final GiftShopRepository _repository;
+  final LuckyBuyRepository _luckyBuyRepository;
   final void Function(UserInventory)? _onInventoryChanged;
 
   bool _isLoading = true;
@@ -32,9 +35,11 @@ class GiftShopViewModel extends ChangeNotifier {
 
   GiftShopViewModel({
     GiftShopRepository? repository,
+    LuckyBuyRepository? luckyBuyRepository,
     UserInventory inventory = const UserInventory(),
     void Function(UserInventory)? onInventoryChanged,
   }) : _repository = repository ?? GiftShopRepository(),
+       _luckyBuyRepository = luckyBuyRepository ?? LuckyBuyRepository(),
        _userInventory = inventory,
        _onInventoryChanged = onInventoryChanged;
 
@@ -228,5 +233,53 @@ class GiftShopViewModel extends ChangeNotifier {
     _onInventoryChanged?.call(_userInventory);
     notifyListeners();
     return true;
+  }
+
+  void syncInventory(UserInventory inventory) {
+    _userInventory = inventory;
+  }
+
+  /// Instant sell matching area_game `/api/gifts/sell` locally:
+  /// Stars payout = gift.priceStars, GRAM payout = gift.priceGram.
+  bool sellGift(GiftItem item, Currency currency) {
+    final index = _userInventory.ownedGifts.indexWhere(
+      (g) => g.giftId == item.giftId && g.editionNumber == item.editionNumber,
+    );
+    if (index < 0) return false;
+
+    final nextOwned = List<GiftItem>.from(_userInventory.ownedGifts)..removeAt(index);
+    if (currency == Currency.stars) {
+      _userInventory = _userInventory.copyWith(
+        starsBalance: _userInventory.starsBalance + item.priceStars,
+        ownedGifts: nextOwned,
+      );
+    } else {
+      _userInventory = _userInventory.copyWith(
+        gramBalance: double.parse(
+          (_userInventory.gramBalance + item.priceGram).toStringAsFixed(4),
+        ),
+        ownedGifts: nextOwned,
+      );
+    }
+    GiftShopAudioService.playCoin();
+    _onInventoryChanged?.call(_userInventory);
+    notifyListeners();
+    return true;
+  }
+
+  /// Lucky buy roulette spin (local engine only).
+  Future<LuckyBuySpinResult> spinLuckyBuy(LuckyBuySpinRequest request) async {
+    final result = await _luckyBuyRepository.spin(
+      inventory: _userInventory,
+      request: request,
+    );
+
+    if (!request.isDemo && result.updatedInventory != null) {
+      _userInventory = result.updatedInventory!;
+      _onInventoryChanged?.call(_userInventory);
+      notifyListeners();
+    }
+
+    return result;
   }
 }

@@ -8,6 +8,9 @@ import 'package:terna/screens/games/tower_game_screen.dart';
 import 'package:terna/screens/games/plinko_game_screen.dart';
 import 'package:terna/screens/games/territory_game_screen.dart';
 import 'package:terna/screens/gift_shop/gift_shop_screen.dart';
+import 'package:terna/screens/games/cases_game_screen.dart';
+import 'package:terna/screens/tasks/tasks_screen.dart';
+import 'package:terna/screens/profile/arena_profile_screen.dart';
 import 'package:terna/screens/games/higher_lower_game_screen.dart';
 import 'package:terna/screens/games/giftfall_game_screen.dart';
 import 'package:terna/screens/games/sumo_escape_screen.dart';
@@ -504,6 +507,69 @@ class _AppDrawerScreenState extends ConsumerState<AppDrawerScreen> {
           ),
         ),
         screen: const GiftShopScreen(),
+      ),
+      AppItem(
+        name: 'Cases',
+        hasDot: true,
+        iconWidget: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF4C1D95), Color(0xFF1E1B4B)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFFC084FC), width: 2),
+          ),
+          child: const Center(
+            child: Icon(Icons.inventory_2_rounded, color: Color(0xFFE9D5FF), size: 28),
+          ),
+        ),
+        screen: const CasesGameScreen(),
+      ),
+      AppItem(
+        name: 'Tasks',
+        hasDot: true,
+        iconWidget: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF78350F), Color(0xFF1C1917)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFFFBBF24), width: 2),
+          ),
+          child: const Center(
+            child: Icon(Icons.task_alt_rounded, color: Color(0xFFFDE68A), size: 28),
+          ),
+        ),
+        screen: const TasksScreen(),
+      ),
+      AppItem(
+        name: 'Profile',
+        hasDot: true,
+        iconWidget: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0E7490), Color(0xFF164E63)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFF67E8F9), width: 2),
+          ),
+          child: const Center(
+            child: Icon(Icons.person_rounded, color: Colors.white, size: 28),
+          ),
+        ),
+        screen: const ArenaProfileScreen(),
       ),
       AppItem(
         name: 'Higher or Lower',
